@@ -1,0 +1,7 @@
+modo;threads;pedidos;repeticoes;tempo_medio_ms;speedup
+Sequencial;1;2000000;5;442,55;1,00
+Paralelo;1;2000000;5;351,08;1,26
+Paralelo;2;2000000;5;219,47;2,02
+Paralelo;4;2000000;5;177,61;2,49
+Paralelo;8;2000000;5;129,72;3,41
+Paralelo;16;2000000;5;132,03;3,35
