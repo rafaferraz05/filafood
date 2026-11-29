@@ -7,6 +7,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
@@ -19,7 +20,9 @@ abstract class BancoDeTeste {
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
             .withCopyFileToContainer(
                     MountableFile.forHostPath(Path.of("..", "db", "001_schema.sql")),
-                    "/docker-entrypoint-initdb.d/001_schema.sql");
+                    "/docker-entrypoint-initdb.d/001_schema.sql")
+            // O padrão é 60 s; com o Docker Desktop recém-iniciado a primeira subida passa disso.
+            .withStartupTimeout(Duration.ofMinutes(3));
 
     static {
         // Um container para todas as classes de teste; o Ryuk o remove no fim da JVM.
