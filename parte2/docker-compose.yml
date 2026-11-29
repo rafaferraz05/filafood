@@ -1,0 +1,129 @@
+# FilaFood Parte 2 (FCCPD): versão distribuída. Funciona num clone limpo, sem .env:
+#
+#   cd parte2
+#   docker compose up -d --build --wait      # sobe tudo e espera os healthchecks
+#   curl -X POST localhost:8088/pedidos -H "Content-Type: application/json" \
+#        -d '{"id":"p-1","cliente":"Ana","regiao":"centro","itens":[{"insumo":"Pao","quantidade":1}]}'
+#   docker compose run --rm fechamento       # job de fechamento (benchmark CPU-bound)
+#   docker compose down -v                   # derruba e apaga os volumes (estoque e filas)
+#
+# Painel do RabbitMQ: http://localhost:15672 (filafood / filafood).
+# Banco: docker compose exec postgres psql -U filafood -c "SELECT * FROM estoque"
+#
+# Variáveis opcionais (todas têm padrão): CENTRAL_PORTA_HOST, RABBITMQ_PAINEL_PORTA_HOST,
+# DB_PASSWORD, RABBITMQ_USUARIO, RABBITMQ_SENHA, REGIOES.
+
+name: filafood-parte2
+
+x-banco: &banco
+  DB_URL: jdbc:postgresql://postgres:5432/filafood
+  DB_USER: filafood
+  DB_PASSWORD: ${DB_PASSWORD:-filafood}
+
+x-broker: &broker
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORTA: "5672"
+  RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:-filafood}
+  RABBITMQ_SENHA: ${RABBITMQ_SENHA:-filafood}
+  REGIOES: ${REGIOES:-centro,boaviagem}
+
+services:
+
+  # Fonte única da verdade: estoque e estado dos pedidos. Sem porta no host (evita conflito
+  # com um Postgres local na 5432); acesso por "docker compose exec postgres psql".
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: filafood
+      POSTGRES_USER: filafood
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-filafood}
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro    # 001_schema.sql, 002_seed.sql (só no volume novo)
+      - postgres-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U filafood -d filafood"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Broker: filas duráveis por região (pedidos.centro, pedidos.boaviagem), declaradas pela
+  # central e pelo restaurante (mensageria/Topologia).
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    # O RabbitMQ guarda os dados pelo nome do nó (rabbit@<hostname>); hostname fixo para o
+    # volume continuar valendo quando o container é recriado, sem perder mensagens.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USUARIO:-filafood}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_SENHA:-filafood}
+    ports:
+      - "${RABBITMQ_PAINEL_PORTA_HOST:-15672}:15672"   # painel de gerenciamento
+    volumes:
+      - rabbitmq-dados:/var/lib/rabbitmq
+    healthcheck:
+      # Pronto quando a porta AMQP aceita conexões, não só quando o processo existe.
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  # Recebe POST /pedidos, grava ENVIADO e publica com confirms na fila da região.
+  central:
+    build:
+      context: .
+      dockerfile: central/Dockerfile
+    image: filafood-central
+    environment:
+      <<: [*banco, *broker]
+      CENTRAL_PORTA: "8080"
+    ports:
+      # 8088 no host: 8080 costuma estar ocupada (nesta máquina, pelo tailscaled).
+      - "${CENTRAL_PORTA_HOST:-8088}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/saude || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    restart: on-failure
+
+  # Frente B: consumidor do restaurante, duas réplicas. Descomente quando restaurante/ existir
+  # (Dockerfile = cópia do central/Dockerfile com SERVICO=restaurante e CLASSE_PRINCIPAL).
+  # Sem container_name e sem porta no host, para o "replicas: 2" funcionar.
+  #
+  # restaurante:
+  #   build:
+  #     context: .
+  #     dockerfile: restaurante/Dockerfile
+  #   image: filafood-restaurante
+  #   environment:
+  #     <<: [*banco, *broker]
+  #     FALHAR_APOS_N: ${FALHAR_APOS_N:-0}
+  #   deploy:
+  #     replicas: 2
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     rabbitmq:
+  #       condition: service_healthy
+  #   restart: on-failure
+
+  # Frente D: job de fechamento, CPU-bound e sob demanda (profile), para não disputar CPU
+  # com os consumidores no "up". Rode com: docker compose run --rm fechamento
+  fechamento:
+    build:
+      context: ./fechamento
+    image: filafood-fechamento
+    profiles: ["fechamento"]
+
+volumes:
+  postgres-dados:
+  rabbitmq-dados:
