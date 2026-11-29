@@ -63,7 +63,7 @@ public class Topbar extends Div {
 
     /** Marca na navegação a tela atual e troca a pill de perfil no fluxo do entregador. */
     public void marcarAtual(String caminho) {
-        perfil.setText(caminho.startsWith("minhas-entregas") ? "Entregador: Ana Paula Lima" : "Gestor da unidade");
+        perfil.setText(caminho.equals("fidelidade") ? "Cliente de demonstração" : caminho.startsWith("minhas-entregas") ? "Entregador: Ana Paula Lima" : "Gestor da unidade");
         links.forEach((tela, link) -> {
             if (tela.correspondeA(caminho)) {
                 link.addClassName("topbar-nav-atual");

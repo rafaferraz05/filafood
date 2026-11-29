@@ -50,6 +50,16 @@ class FidelidadeServicoAplicacaoTest {
         assertEquals(60, servico().consultarConta("c1").saldo());
     }
     /** Dublê de armazenamento por fotografia, sem pretensão de simular transação ou lock real. */
+    @Test void catalogoAdministrativoPermiteEncontrarEReativarOfertaInativa() {
+        var id = oferta();
+        servico().alterarEstadoDaRecompensa(id, FidelidadeServicoAplicacao.AcaoDoCatalogo.DESATIVAR);
+        assertTrue(servico().catalogo().isEmpty());
+        assertEquals(Recompensa.Estado.INATIVA, servico().catalogoAdministrativo().getFirst().estado());
+        servico().alterarEstadoDaRecompensa(id, FidelidadeServicoAplicacao.AcaoDoCatalogo.REATIVAR);
+        assertEquals(1, servico().catalogo().size());
+        servico().alterarEstadoDaRecompensa(id, FidelidadeServicoAplicacao.AcaoDoCatalogo.EXCLUIR);
+        assertTrue(servico().catalogoAdministrativo().isEmpty());
+    }
     static class Memoria implements FidelidadeRepositorioAplicacao {
         final Map<String, EstadoPersistidoDaConta> contas = new HashMap<>();
         final Map<String, EstadoPersistidoDaRecompensa> ofertas = new HashMap<>();
@@ -60,6 +70,9 @@ class FidelidadeServicoAplicacaoTest {
         public void inserirRecompensa(Recompensa r) { ofertas.put(r.oferta().recompensaId(), r.estadoPersistido()); }
         public Optional<Recompensa> bloquearRecompensa(String id) { return Optional.ofNullable(ofertas.get(id)).map(Recompensa::reconstituir); }
         public void atualizarRecompensa(Recompensa r) { inserirRecompensa(r); }
+        public List<Recompensa> listarRecompensasNaoExcluidas() {
+            return ofertas.values().stream().filter(s -> s.estado() != Recompensa.Estado.EXCLUIDA).map(Recompensa::reconstituir).toList();
+        }
         public List<Recompensa> listarRecompensasAtivas() {
             return ofertas.values().stream().filter(s -> s.estado() == Recompensa.Estado.ATIVA).map(Recompensa::reconstituir).toList();
         }

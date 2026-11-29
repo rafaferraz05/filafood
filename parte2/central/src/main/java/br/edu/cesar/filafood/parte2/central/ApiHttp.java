@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
  * <ul>
  *   <li>{@code POST /pedidos}: 202 aceito, 200 duplicado, 400 inválido, 422 região não
  *       atendida, 503 broker indisponível.</li>
+ *   <li>{@code POST /pedidos/{id}/cancelar}: 200 cancelado/repetido, 400 inválido, 404 ausente, 409 conflito.</li>
  *   <li>{@code GET /pedidos/{id}}: estado atual do pedido (200) ou 404.</li>
  *   <li>{@code GET /saude}: 200 se banco e broker respondem, 503 se não (healthcheck do compose).</li>
  * </ul>
@@ -60,23 +61,60 @@ public final class ApiHttp implements AutoCloseable {
     private void pedidos(HttpExchange troca) throws IOException {
         try (troca) {
             try {
-                String caminho = troca.getRequestURI().getPath();
+                String caminho = troca.getRequestURI().getRawPath();
                 String metodo = troca.getRequestMethod();
                 if (caminho.equals("/pedidos") || caminho.equals("/pedidos/")) {
-                    if (metodo.equals("POST")) {
-                        receber(troca);
-                    } else {
-                        erro(troca, 405, "Use POST para enviar um pedido.");
-                    }
-                } else if (metodo.equals("GET")) {
-                    consultar(troca, caminho.substring("/pedidos/".length()));
-                } else {
-                    erro(troca, 405, "Use GET para consultar um pedido.");
-                }
+                    if (metodo.equals("POST")) receber(troca);
+                    else metodoNaoPermitido(troca, "POST");
+                } else if (caminho.startsWith("/pedidos/")) {
+                    String[] partes = caminho.substring("/pedidos/".length()).split("/", -1);
+                    if (partes.length == 2 && partes[1].equals("cancelar")) {
+                        if (metodo.equals("POST")) cancelar(troca, decodificarId(partes[0]));
+                        else metodoNaoPermitido(troca, "POST");
+                    } else if (partes.length == 1 && !partes[0].isEmpty()) {
+                        if (metodo.equals("GET")) consultar(troca, decodificarId(partes[0]));
+                        else metodoNaoPermitido(troca, "GET");
+                    } else erro(troca, 404, "Rota não encontrada.");
+                } else erro(troca, 404, "Rota não encontrada.");
             } catch (Exception e) {
                 System.err.println("[central] erro inesperado: " + e);
                 erro(troca, 500, "Erro interno na central.");
             }
+        }
+    }
+
+    private static String decodificarId(String segmento) {
+        // No path, '+' é literal; apenas os escapes percentuais são decodificados.
+        return java.net.URLDecoder.decode(segmento.replace("+", "%2B"), StandardCharsets.UTF_8);
+    }
+
+    private static void metodoNaoPermitido(HttpExchange troca, String permitido) throws IOException {
+        troca.getResponseHeaders().set("Allow", permitido);
+        erro(troca, 405, "Use " + permitido + " nesta rota.");
+    }
+
+    private void cancelar(HttpExchange troca, String id) throws Exception {
+        CancelamentoDoPedido comando;
+        try (InputStream corpo = troca.getRequestBody()) {
+            com.fasterxml.jackson.databind.JsonNode json = JSON.reader()
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(corpo);
+            if (json == null || !json.isObject() || !json.hasNonNull("motivo") || !json.get("motivo").isTextual()) {
+                erro(troca, 400, "Informe um objeto JSON com motivo textual."); return;
+            }
+            comando = new CancelamentoDoPedido(id, json.get("motivo").textValue());
+        } catch (JsonProcessingException e) {
+            erro(troca, 400, "JSON inválido."); return;
+        } catch (IllegalArgumentException e) {
+            erro(troca, 400, e.getMessage()); return;
+        }
+        var resultado = servico.cancelar(comando.id(), comando.motivo());
+        switch (resultado.situacao()) {
+            case CANCELADO, JA_CANCELADO -> responder(troca, 200, Map.of(
+                    "id", resultado.id(), "estado", "CANCELADO",
+                    "jaCancelado", resultado.situacao() == ServicoDePedidos.SituacaoDoCancelamento.JA_CANCELADO));
+            case NAO_ENCONTRADO -> erro(troca, 404, "Pedido não encontrado.");
+            case CONFLITO -> responder(troca, 409, Map.of("id", resultado.id(),
+                    "estado", resultado.estado().name(), "erro", "Somente pedidos ENVIADO podem ser cancelados."));
         }
     }
 

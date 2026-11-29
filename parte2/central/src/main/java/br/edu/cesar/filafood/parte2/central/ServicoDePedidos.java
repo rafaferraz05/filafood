@@ -85,6 +85,39 @@ public final class ServicoDePedidos {
         }
     }
 
+    public enum SituacaoDoCancelamento { CANCELADO, JA_CANCELADO, NAO_ENCONTRADO, CONFLITO }
+    public record ResultadoDoCancelamento(String id, SituacaoDoCancelamento situacao, Estado estado) {}
+
+    /**
+     * O UPDATE condicional disputa a mesma linha que iniciarPreparo. Não publica outra
+     * mensagem: a mensagem original continua na fila e o consumidor observa CANCELADO.
+     * A resposta só é devolvida depois do commit. Repetições preservam o primeiro motivo.
+     */
+    public ResultadoDoCancelamento cancelar(String id, String motivo) throws SQLException {
+        var comando = new CancelamentoDoPedido(id, motivo);
+        try (Connection conexao = banco.getConnection()) {
+            conexao.setAutoCommit(false);
+            try {
+                boolean alterou = pedidos.cancelar(conexao, comando.id(), comando.motivo());
+                ResultadoDoCancelamento resultado;
+                if (alterou) {
+                    resultado = new ResultadoDoCancelamento(comando.id(), SituacaoDoCancelamento.CANCELADO, Estado.CANCELADO);
+                } else {
+                    var atual = pedidos.estado(conexao, comando.id());
+                    var situacao = atual.isEmpty() ? SituacaoDoCancelamento.NAO_ENCONTRADO
+                            : atual.get() == Estado.CANCELADO ? SituacaoDoCancelamento.JA_CANCELADO
+                            : SituacaoDoCancelamento.CONFLITO;
+                    resultado = new ResultadoDoCancelamento(comando.id(), situacao, atual.orElse(null));
+                }
+                conexao.commit();
+                return resultado;
+            } catch (SQLException | RuntimeException erro) {
+                try { conexao.rollback(); } catch (SQLException rollback) { erro.addSuppressed(rollback); }
+                throw erro;
+            }
+        }
+    }
+
     /** O estado que o cliente vê: lido do banco, atualizado quando o restaurante processa. */
     public Optional<Estado> consultar(String id) throws SQLException {
         try (Connection conexao = banco.getConnection()) {

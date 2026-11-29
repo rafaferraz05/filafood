@@ -23,6 +23,8 @@ import br.edu.cesar.filafood.apresentacao.estoque.preparo.PreparoRota;
  */
 public enum TelaDoMenu {
 
+    FIDELIDADE("Minha fidelidade", "fidelidade", br.edu.cesar.filafood.apresentacao.fidelidade.FidelidadeRota.class),
+    RECOMPENSAS("Recompensas", "recompensas", br.edu.cesar.filafood.apresentacao.fidelidade.RecompensasRota.class),
     INICIO("Início", "", InicioRota.class),
     INSUMOS("Insumos", "insumos", InsumosPesquisarRota.class),
     FICHA_TECNICA("Ficha técnica", "ficha-tecnica", FichaTecnicaRota.class),

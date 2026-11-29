@@ -39,6 +39,10 @@ public class FidelidadeJpaAdapter implements FidelidadeRepositorioAplicacao {
         return em.createQuery("select r from RecompensaJpa r where r.estado = 'ATIVA' order by r.nome, r.id", RecompensaJpa.class)
                 .getResultList().stream().map(FidelidadeMapper::paraDominio).toList();
     }
+    @Override public List<Recompensa> listarRecompensasNaoExcluidas() {
+        return em.createQuery("select r from RecompensaJpa r where r.estado <> 'EXCLUIDA' order by r.nome, r.id", RecompensaJpa.class)
+                .getResultList().stream().map(FidelidadeMapper::paraDominio).toList();
+    }
     private void exigirLock(Object entidade) {
         if (entidade == null || em.getLockMode(entidade) != LockModeType.PESSIMISTIC_WRITE)
             throw new IllegalStateException("a raiz deve ser bloqueada na mesma transação antes da alteração");

@@ -13,4 +13,5 @@ public interface FidelidadeRepositorioAplicacao {
     Optional<Recompensa> bloquearRecompensa(String recompensaId);
     void atualizarRecompensa(Recompensa recompensa);
     List<Recompensa> listarRecompensasAtivas();
+    List<Recompensa> listarRecompensasNaoExcluidas();
 }

@@ -28,6 +28,11 @@ public class FidelidadeServicoAplicacao {
     public List<EstadoPersistidoDaRecompensa> catalogo() {
         return repositorio.listarRecompensasAtivas().stream().map(Recompensa::estadoPersistido).toList();
     }
+    /** Consulta administrativa, incluindo ofertas inativas para permitir reativação. */
+    @Transactional(readOnly = true)
+    public List<EstadoPersistidoDaRecompensa> catalogoAdministrativo() {
+        return repositorio.listarRecompensasNaoExcluidas().stream().map(Recompensa::estadoPersistido).toList();
+    }
     @Transactional
     public Resgate resgatar(String clienteAutenticado, String resgateId, String recompensaId) {
         String id = texto(resgateId, "informe o identificador do resgate");
