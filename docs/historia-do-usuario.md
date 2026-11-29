@@ -1,5 +1,5 @@
 
-> Nível preliminar do DDD. Gabriel Rocha responde por F1/F2; Rafael Ferraz Silva por F3/F4/F5; F6 (Cardápio) e F7 (Compras) foram incorporadas conforme o documento de requisitos; Abner responde por F10 (Cupom e total) e F11 (Fila de preparo).
+> Nível preliminar do DDD. Gabriel Rocha responde por F1/F2; Rafael Ferraz Silva por F3/F4/F5; F6 (Cardápio) e F7 (Compras) foram incorporadas conforme o documento de requisitos; Vitor Veloso responde por F8/F9; Abner responde por F10 (Cupom e total) e F11 (Fila de preparo).
 >
 > O vocabulário segue `docs/dominio.md`, e cada história aponta para a regra de negócio que a
 > implementa, em `docs/funcionalidades.md`.
@@ -30,6 +30,8 @@ montagem, envio e cancelamento. Algumas histórias isoladas são consulta dentro
 | 9 | Gestor acompanha necessidades de compra e seleciona fornecedor | F7 — Compras |
 | 10 | Gestor formaliza a compra e registra recebimento de insumos | F7 — Compras |
 | 11 | Cliente aplica cupom e confere o total do pedido | Abner (Funcionalidade 10) |
+| 12 | Cliente acumula pontos, resgata e recebe recompensas | Vitor Veloso (Funcionalidade 8) |
+| 13 | Cliente autoriza recorrências e acompanha pedidos gerados | Vitor Veloso (Funcionalidade 9) |
 
 A etapa 2 é a fila de preparo da F11: o pedido chega com prazo prometido, espera na fila e é preparado
 estação por estação até a conclusão. A etapa 11 acontece dentro da etapa 1, no momento do envio. Rafael também mantém
@@ -151,6 +153,18 @@ saber quando comprar.
 | F7 RN 4 | CP-04 |
 | F7 RN 5 | CP-05 |
 | F7 RN 6 | CP-06 |
+| F8 RN 1 | FI-01 |
+| F8 RN 2 | FI-02 |
+| F8 RN 3 | FI-03 |
+| F8 RN 4 | FI-04 |
+| F8 RN 5 | FI-05 |
+| F8 RN 6 | FI-06 |
+| F9 RN 1 | RC-01 |
+| F9 RN 2 | RC-02 |
+| F9 RN 3 | RC-03 |
+| F9 RN 4 | RC-04 |
+| F9 RN 5 | RC-05 |
+| F9 RN 6 | RC-06 |
 | F10 RN 1 | CU-01 |
 | F10 RN 2 | CU-02 |
 | F10 RN 3 | CU-03 |
@@ -303,3 +317,39 @@ que é mais urgente e avisa o gestor quando o atraso passa do tolerável.
 | CZ-06 | Como gestor da unidade, quero ver os pedidos atrasados e receber um alerta quando o atraso passar de 15 minutos, com a estação mais carregada, para agir onde está o gargalo. | gestor da unidade | F11 RN 6 | 2 |
 
 **Protótipos:** [Estações](prototipos/preparo/estacoes.html), [Preparo dos produtos](prototipos/preparo/produtos.html), [Fila de preparo](prototipos/preparo/fila.html) e [Painel do gestor](prototipos/preparo/painel.html). Ver o [mapa de estados](prototipos/CUPOM-E-PREPARO.md).
+
+
+# 14. Mapas de Vitor Veloso: F8 e F9
+
+**Estado:** planejamento a partir dos protótipos. As fatias abaixo ainda não estão implementadas; não são as Partes 1 e 2 da disciplina de Sistemas Distribuídos.
+
+| Jornada | Fatia 1 | Fatia 2 |
+| --- | --- | --- |
+| Manter ofertas, acumular e usar pontos | FI-01 Catálogo; FI-02 Conta; FI-03 Resgate | FI-04 Vínculo; FI-05 Preparo; FI-06 Desfechos |
+| Autorizar e receber refeições recorrentes | RC-01 Plano; RC-02 Agenda; RC-05 Geração | RC-03 Ciclo; RC-04 Pulo; RC-06 Pedido e recompensa |
+
+A primeira fatia da F8 exige um adaptador de confirmação de entrega; a primeira da F9 exige criação/envio real pela F4. Dublês ajudam nos testes de domínio, mas não comprovam integração ponta a ponta.
+
+## 14.1 Histórias da F8
+
+| ID | História | Ator | Regra | Fatia |
+| --- | --- | --- | --- | --- |
+| FI-01 | Como administrador da rede, quero manter recompensas e preservar os resgates existentes, para atualizar ofertas sem apagar obrigações. | administrador | F8 RN 1 | 1 |
+| FI-02 | Como cliente, quero consultar meu saldo e extrato com créditos apenas de entregas confirmadas, para acompanhar meus pontos. | cliente | F8 RN 2 | 1 |
+| FI-03 | Como cliente, quero resgatar e cancelar uma recompensa pendente com movimentação única de pontos, para usar meu saldo com segurança. | cliente | F8 RN 3 | 1 |
+| FI-04 | Como cliente, quero que meu resgate acompanhe apenas um próximo pedido elegível, para receber a recompensa sem taxa adicional. | cliente | F8 RN 4 | 2 |
+| FI-05 | Como atendente, quero preparar produtos pagos e recompensa conforme os insumos disponíveis, para preservar o pedido pago quando só faltar a recompensa. | atendente | F8 RN 5 | 2 |
+| FI-06 | Como cliente, quero que cancelamento e falha liberem minha recompensa conforme as regras, para não perder o resgate nem duplicar pontos. | cliente | F8 RN 6 | 2 |
+
+## 14.2 Histórias da F9
+
+| ID | História | Ator | Regra | Fatia |
+| --- | --- | --- | --- | --- |
+| RC-01 | Como cliente, quero cadastrar e confirmar um plano com itens, agenda e limite, para autorizar refeições recorrentes. | cliente | F9 RN 1 | 1 |
+| RC-02 | Como cliente, quero consultar meus planos e próximas ocorrências, para acompanhar quando serão gerados pedidos. | cliente | F9 RN 2 | 1 |
+| RC-03 | Como cliente, quero pausar, retomar e cancelar o plano sem alterar pedidos anteriores, para controlar gerações futuras. | cliente | F9 RN 3 | 2 |
+| RC-04 | Como cliente, quero pular uma ocorrência ainda não gerada, para mudar uma data sem encerrar o plano. | cliente | F9 RN 4 | 2 |
+| RC-05 | Como cliente, quero que cada ocorrência gere no máximo um pedido dentro do limite vigente, ou registre seu impedimento, para evitar cobranças e pedidos duplicados. | sistema | F9 RN 5 | 1 |
+| RC-06 | Como cliente, quero acompanhar e cancelar o pedido recorrente enquanto permitido e usar recompensa elegível, para manter os benefícios sem encerrar o plano. | cliente | F9 RN 6 | 2 |
+
+Cada RN aponta para tags de aceitação em [funcionalidades](funcionalidades.md). O [roteiro](prototipos/FIDELIDADE-RECORRENCIA.md) liga essas especificações às telas existentes e às pendências.

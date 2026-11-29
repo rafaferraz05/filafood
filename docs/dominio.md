@@ -15,13 +15,14 @@ uma unidade disponível que atenda aquela região e encaminha o pedido para a fi
 o pedido consumindo os insumos do próprio estoque, segundo a ficha técnica dos produtos vendidos.
 Quando o pedido fica pronto, ele entra na fila de despacho e um entregador o leva até o cliente.
 
-O domínio se organiza em quatro preocupações:
+O domínio se organiza em cinco preocupações:
 
 1. **Operação da unidade**: quem atende, o que está aberto e quem trabalha ali.
 2. **Pedido do cliente**: montar, aplicar cupom, enviar, acompanhar e cancelar.
 3. **Produção e suprimento**: ordenar a fila de preparo e prometer prazo, transformar produtos vendidos em
    consumo de insumos e repor o que falta.
 4. **Entrega**: despachar, entregar e registrar o desfecho de cada entrega.
+5. **Relacionamento com o cliente (F8/F9)**: acumular e resgatar pontos e autorizar pedidos recorrentes. Estas funcionalidades ainda estão em especificação.
 
 ## 2. Atores
 
@@ -316,3 +317,24 @@ Declarado explicitamente para evitar expectativa errada:
 5. Ao encontrar um termo novo, ele entra **aqui primeiro** e só depois no código.
 6. Grandezas calculadas por uma regra, como a **necessidade** da funcionalidade 1, ficam definidas
    no bloco "Definições usadas nas regras" da própria funcionalidade e não entram na seção 3.
+
+
+## 8. Vocabulário de F8/F9 — Vitor Veloso
+
+Consolidação dos protótipos; nomes propostos para o futuro modelo e código. As decisões abertas constam no [roteiro](prototipos/FIDELIDADE-RECORRENCIA.md).
+
+| Termo | Definição | Não usar para este conceito |
+| --- | --- | --- |
+| Conta de fidelidade | Conta de pontos pertencente a um cliente, com saldo e extrato próprios. | carteira financeira |
+| Movimentação de pontos | Registro de crédito, débito ou devolução de pontos, vinculado à sua origem e preservado no histórico. | movimentação de estoque |
+| Recompensa | Oferta de produto e quantidade por um custo em pontos; mantida pelo administrador da rede. | cupom |
+| Resgate | Direito confirmado com débito de pontos e composição/custo preservados; pode acompanhar pedido elegível. | uso do cupom |
+| Saldo de pontos | Créditos e devoluções menos débitos na conta de fidelidade. | saldo de insumos |
+| Plano recorrente | Autorização do cliente para gerar pedidos nas datas escolhidas, com itens, endereço e limite de produtos. | assinatura com cobrança automática |
+| Ocorrência | Execução prevista de um plano em data/hora determinada, com resultado e eventual pedido associado. | pedido (antes da geração) |
+| Limite de produtos | Máximo autorizado por ocorrência para os produtos pagos; não inclui taxa de entrega ou recompensa. | limite do total com entrega |
+| Geração | Processamento da ocorrência para criar/enviar um pedido ou registrar impedimento. Não consome estoque. | preparo |
+
+Estados observados nos cenários: resgate `pendente`, `vinculado`, `entregue`, `cancelado`; plano `ativo`, `pausado`, `cancelado`. `Editada` e `retomado` descrevem resultados de ações da interface, não novos estados persistentes. Os estados técnicos intermediários da ocorrência ainda precisam de modelagem.
+
+O cliente mantém os próprios planos, consulta os próprios pontos e solicita resgates. O administrador da rede mantém ofertas. Atendimento, estoque, preparo e entrega continuam com seus responsáveis atuais.

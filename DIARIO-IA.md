@@ -67,3 +67,8 @@ Este documento registra como a IA foi usada como copiloto no Projeto - Parte 1. 
 **Decisões aceitas:** guardar e verificar os `Future`, sincronizar recebimento e encerramento, devolver itens em caso de interrupção e ampliar a documentação.
 
 **Decisão mantida:** continuar sem Spring Boot e sem executar gRPC nesta etapa, pois isso preserva o foco no protótipo single-node com concorrência local.
+
+
+## 8. Registro separado de F8/F9 — 29/11/2026
+
+A especificação de Vitor Veloso tem um [registro próprio de uso de IA](docs/uso-ia-vitor-f8-f9.md), com prompts desta etapa, escopo produzido e decisões ainda abertas. Esse registro não altera as declarações históricas da Parte 1 acima.

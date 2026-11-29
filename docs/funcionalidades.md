@@ -5,8 +5,8 @@
 > correspondem, respectivamente, às funcionalidades 1/2/3 aprovadas com o professor.
 > Abner: F10 e F11 (altas), do documento `FilaFood: funcionalidades e regras de negócio (3 e 4)`; no
 > formulário individual, F10/F11 correspondem às funcionalidades 3/4, que já se referem a F1 e F2 por esses números.
-> F8 (fidelidade) e F9 (refeições recorrentes), de Vitor Veloso, existem por enquanto só como protótipos em
-> `docs/prototipos/fidelidade` e `docs/prototipos/recorrencia`, sem seção neste documento; por isso o sumário salta de F7 para F10.
+> Vitor Veloso: F8 (fidelidade) e F9 (refeições recorrentes), especificadas abaixo a partir dos protótipos.
+> Complexidade alta proposta para ambas, ainda sujeita à validação acadêmica; implementação pendente.
 >
 > O vocabulário segue `docs/dominio.md`. Este é o nível tático do DDD.
 
@@ -21,6 +21,8 @@
 | 5 | [Gerenciar funcionários](#funcionalidade-5-baixa) | baixa | 4 |
 | 6 | [Gerenciamento do cardápio, preço vigente e disponibilidade](#funcionalidade-6-alta) | alta | 6 |
 | 7 | [Compra de insumos por fornecedor](#funcionalidade-7-alta) | alta | 6 |
+| 8 | [Programa de fidelidade e recompensas](#funcionalidade-8) | alta proposta | 6 |
+| 9 | [Refeições recorrentes](#funcionalidade-9) | alta proposta | 6 |
 | 10 | [Pedido com cupom de desconto e cálculo do total](#funcionalidade-10-alta) | alta | 6 |
 | 11 | [Fila de preparo na cozinha e prazo prometido](#funcionalidade-11-alta) | alta | 6 |
 
@@ -500,6 +502,132 @@ Protótipos estáticos em HTML, com `estilo.css`, navegação por links e um arq
 **Histórias:** CP-01 a CP-06. **BDD:** [cadastro-fornecedor.feature](../dominio-compras/src/test/resources/br/edu/cesar/filafood/dominio/compras/cadastro-fornecedor.feature) (`@f7-rn1`), [catalogo-fornecedor.feature](../dominio-compras/src/test/resources/br/edu/cesar/filafood/dominio/compras/catalogo-fornecedor.feature) (`@f7-rn2`), [sugestao-quantidade.feature](../dominio-compras/src/test/resources/br/edu/cesar/filafood/dominio/compras/sugestao-quantidade.feature) (`@f7-rn3`) e [escolha-fornecedor.feature](../dominio-compras/src/test/resources/br/edu/cesar/filafood/dominio/compras/escolha-fornecedor.feature) (`@f7-rn4`).
 
 **Na aplicação:** as RN 1 a RN 4 estão implementadas de ponta a ponta, no mesmo desenho da F6 (domínio em `dominio-compras`, casos de uso em `aplicacao/compras`, JPA em `infraestrutura/.../jpa/compras`, migração `V005__compras.sql` e seed `V904__seed_compras.sql`). A tela **Fornecedores** mantém o cadastro e o catálogo de cada fornecedor, escolhendo os insumos entre os insumos ativos do estoque da unidade; a tela **Compras** calcula as sugestões sobre os insumos reais a repor (saldo, consumo médio diário e ponto de pedido da F1 RN 6) e compara as ofertas desses catálogos, usando o prazo de entrega do insumo como prazo limite. Assim, a sugestão deixa de usar insumos e ofertas fixos e passa a refletir o que o gestor cadastra. A cobertura é informada na tela (padrão de 5 dias) até existir a configuração por unidade. A ordem de compra e o recebimento (RN 5 e RN 6) ficam para a entrega seguinte; até lá, a quantidade em ordens abertas é zero e a desativação do fornecedor não tem ordem aberta a conferir.
+
+---
+
+# Funcionalidade 8
+
+**Responsável:** José Vitor Gomes Veloso (`vitor-veloso`).
+
+**Título:** Programa de fidelidade e recompensas.
+
+**Situação:** especificação consolidada dos protótipos; implementação Java, persistência, telas integradas e Cucumber ainda pendentes.
+
+**Complexidade proposta: alta, sujeita à validação acadêmica.** A justificativa é a coordenação de regras e invariantes entre operações, explicitada nas RN classificadas abaixo. Esta proposta não registra aprovação do professor.
+
+**Conceitos mantidos:** conta de fidelidade, movimentação de pontos, recompensa e resgate.
+
+## Regras de negócio
+
+### RN 1: Catálogo de recompensas
+
+Nome obrigatório, produto ativo, quantidade e custo em pontos maiores que zero. Cadastro nasce ativo. Edição inválida não grava parcialmente. Desativação e exclusão impedem novos resgates, preservando histórico e composição/custo dos já confirmados. Exclusão não movimenta pontos.
+
+- Complexidade: média.
+- Evidência de aceitação: `@f8-recompensa-nova`, `@f8-recompensa-erros`, `@f8-edicao-preserva-resgate`, `@f8-edicao-invalida`, `@f8-exclusao-historico`.
+
+### RN 2: Conta, extrato e crédito após entrega
+
+O cliente consulta somente a própria conta. Sem movimentações, saldo zero. Creditar 1 ponto por R$ 1 de produtos pagos somente após confirmação da entrega; taxa e recompensas não geram pontos. Repetir a confirmação não repete o crédito. Concluir o preparo não credita pontos. Centavos, descontos e retirada dependem das decisões abertas no roteiro.
+
+- Complexidade: média.
+- Evidência de aceitação: `@f8-pontos`, `@f8-pontos-vazio`, `@f8-entrega`, `@f8-preparo-concluido`.
+
+### RN 3: Resgate e cancelamento
+
+Confirmar resgate exige oferta ativa e saldo suficiente; débito e criação do resgate pendente são indivisíveis. Saldo insuficiente não gera resgate nem débito. Guardar produto, quantidade e custo confirmados, independentemente de edições futuras. Cancelar resgate pendente devolve os pontos uma única vez. Consultar ou revisar não produz efeitos.
+
+- Complexidade: alta proposta.
+- Evidência de aceitação: `@f8-resgate-confirmar`, `@f8-resgate-sem-pontos`, `@f8-resgate-cancelado`, `@f8-recompensa-inativa`.
+
+### RN 4: Vínculo exclusivo ao pedido
+
+Resgate pendente acompanha o próximo pedido elegível aceito, sem entrega isolada nem taxa adicional. Rascunho apenas antecipa o resumo. Dois pedidos concorrentes não podem vincular o mesmo resgate. Produto indisponível mantém o resgate pendente, sem novo débito, e permite o pedido pago. A escolha entre vários resgates pendentes permanece aberta.
+
+- Complexidade: alta proposta.
+- Evidência de aceitação: `@f8-resgate-pendente`, `@f8-pedido-resumo`, `@f8-pedido-enviado`, `@f8-recompensa-indisponivel`.
+
+### RN 5: Preparo com recompensa
+
+A ficha técnica deve considerar porções pagas e gratuitas. Havendo insumos para todas, consumir tudo atomicamente. Havendo saldo apenas para as pagas, preparar somente elas e liberar o resgate para pendente, com aviso e sem novo débito. Se nem as pagas forem atendidas, recusar sem consumo e liberar o resgate. Essa composição deve ser acordada com F1/F11, sem alterar silenciosamente suas regras.
+
+- Complexidade: alta proposta.
+- Evidência de aceitação: `@f8-preparo`, `@f8-preparo-sem-recompensa`, `@f8-preparo-recusado`.
+
+### RN 6: Desfecho do pedido e da entrega
+
+Cancelamento antes do preparo libera o resgate vinculado para pendente, sem devolver pontos. Primeira falha com nova tentativa mantém o vínculo; falha definitiva com cancelamento libera o resgate, sem crédito e sem devolução automática de alimento produzido. Entrega confirmada marca o resgate entregue e aplica RN 2 uma única vez. Cancelamento do resgate (RN 3) e do pedido têm efeitos diferentes.
+
+- Complexidade: alta proposta.
+- Evidência de aceitação: `@f8-pedido-cancelado`, `@f8-falha-definitiva`, `@f8-entrega`.
+
+## Interface, integração e limites
+
+Protótipos, roteiro, contratos propostos e decisões ainda abertas: [Fidelidade e recorrência](prototipos/FIDELIDADE-RECORRENCIA.md).
+Os cenários são especificações, não testes automatizados executados. Histórias e fatias estão no [mapa do usuário](historia-do-usuario.md).
+
+---
+
+# Funcionalidade 9
+
+**Responsável:** José Vitor Gomes Veloso (`vitor-veloso`).
+
+**Título:** Refeições recorrentes.
+
+**Situação:** especificação consolidada dos protótipos; implementação Java, persistência, telas integradas e Cucumber ainda pendentes.
+
+**Complexidade proposta: alta, sujeita à validação acadêmica.** A justificativa é a coordenação de regras e invariantes entre operações, explicitada nas RN classificadas abaixo. Esta proposta não registra aprovação do professor.
+
+**Conceitos mantidos:** plano recorrente, item do plano e ocorrência.
+
+## Regras de negócio
+
+### RN 1: Cadastro e autorização do plano
+
+Cliente informa nome, produtos e quantidades positivas, ao menos um dia, endereço, início não passado e limite de produtos positivo. Revisar mostra estimativa e primeira geração futura, sem criar pedido nem consumir estoque. Confirmar autoriza futuras gerações. O exemplo usa segunda/quarta/sexta, geração às 10h e janela 12h–13h, horário de Brasília; não generalizar esses horários como regra universal.
+
+- Complexidade: média.
+- Evidência de aceitação: `@f9-plano-novo`, `@f9-plano-erros`, `@f9-plano-revisar`.
+
+### RN 2: Agenda e consulta por cliente
+
+Mostrar somente planos do cliente, estado, próxima ocorrência e histórico. Derivar ocorrências dos dias e início autorizados, distinguindo data/hora de geração da janela prevista da refeição. Exemplo: 21, 23 e 26/10/2026 às 10h. Relógio e fuso devem ser explícitos na implementação; política geral de antecedência permanece aberta.
+
+- Complexidade: média.
+- Evidência de aceitação: `@f9-planos`, `@f9-planos-vazio`, `@f9-plano-ativo`.
+
+### RN 3: Pausa, retomada e cancelamento
+
+Pausar impede novas gerações enquanto pausado, sem cancelar pedidos anteriores. Retomar agenda somente ocorrências futuras, sem recuperar datas da pausa. Cancelar plano ativo ou pausado encerra gerações futuras, preservando histórico e pedidos já criados. Desistir da confirmação não muda o estado.
+
+- Complexidade: média.
+- Evidência de aceitação: `@f9-plano-pausado`, `@f9-plano-retomado`, `@f9-plano-cancelado`.
+
+### RN 4: Pular uma ocorrência
+
+Antes da geração, permitir pular só a ocorrência selecionada, mantendo plano e próximas datas. Após geração, recusar pulo e mostrar o pedido existente. Geração concorrente com pulo deve produzir um resultado único e coerente; a fronteira exata de disputa precisa ser acordada antes do teste concorrente.
+
+- Complexidade: média.
+- Evidência de aceitação: `@f9-ocorrencia-pulada`, `@f9-prazo-encerrado`.
+
+### RN 5: Geração única e limite de produtos
+
+Processar ocorrência de plano ativo consultando preço vigente. Acima do limite, não criar pedido e registrar ocorrência não gerada com motivo, preservando o plano. Dentro do limite, encaminhar criação/envio à F4; reprocessamento da mesma ocorrência não cria outro pedido. Não consumir estoque antecipadamente. Sem unidade disponível, o cenário atual exige pedido recusado pela F4, com motivo, preservando o plano. O limite não inclui taxa de entrega.
+
+- Complexidade: alta proposta.
+- Evidência de aceitação: `@f9-pedido-gerado`, `@f9-limite-excedido`, `@f9-sem-unidade`.
+
+### RN 6: Pedido gerado e recompensa
+
+Pedido enviado pode ser cancelado pelas regras da F4, sem cancelar o plano ou as próximas ocorrências. Pedido recorrente elegível pode receber recompensa da F8 uma única vez, sem aumentar limite de produtos ou taxa. O estado do pedido é acompanhado pela F4/F2, não duplicado como estado do plano.
+
+- Complexidade: alta proposta.
+- Evidência de aceitação: `@f9-pedido-cancelado`, `@f9-pedido-com-recompensa`.
+
+## Interface, integração e limites
+
+Protótipos, roteiro, contratos propostos e decisões ainda abertas: [Fidelidade e recorrência](prototipos/FIDELIDADE-RECORRENCIA.md).
+Os cenários são especificações, não testes automatizados executados. Histórias e fatias estão no [mapa do usuário](historia-do-usuario.md).
 
 ---
 
