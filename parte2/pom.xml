@@ -14,6 +14,7 @@
 
   <modules>
     <module>persistencia</module>
+    <module>central</module>
   </modules>
 
   <properties>
@@ -22,10 +23,27 @@
     <postgresql.version>42.7.7</postgresql.version>
     <junit.version>5.11.4</junit.version>
     <testcontainers.version>1.21.4</testcontainers.version>
+    <jackson.version>2.19.2</jackson.version>
+    <hikaricp.version>6.3.3</hikaricp.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>br.edu.cesar.filafood.parte2</groupId>
+        <artifactId>persistencia</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.zaxxer</groupId>
+        <artifactId>HikariCP</artifactId>
+        <version>${hikaricp.version}</version>
+      </dependency>
       <dependency>
         <groupId>org.postgresql</groupId>
         <artifactId>postgresql</artifactId>
