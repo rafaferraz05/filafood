@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
  *   <li>{@code POST /pedidos}: 202 aceito, 200 duplicado, 400 inválido, 422 região não
  *       atendida, 503 broker indisponível.</li>
  *   <li>{@code GET /pedidos/{id}}: estado atual do pedido (200) ou 404.</li>
- *   <li>{@code GET /saude}: 200 se o banco responde, 503 se não (healthcheck do compose).</li>
+ *   <li>{@code GET /saude}: 200 se banco e broker respondem, 503 se não (healthcheck do compose).</li>
  * </ul>
  */
 public final class ApiHttp implements AutoCloseable {
@@ -134,10 +134,12 @@ public final class ApiHttp implements AutoCloseable {
 
     private void saude(HttpExchange troca) throws IOException {
         try (troca) {
-            if (servico.bancoDisponivel()) {
-                responder(troca, 200, Map.of("status", "ok"));
-            } else {
+            if (!servico.bancoDisponivel()) {
                 responder(troca, 503, Map.of("status", "banco indisponível"));
+            } else if (!servico.brokerDisponivel()) {
+                responder(troca, 503, Map.of("status", "broker indisponível"));
+            } else {
+                responder(troca, 200, Map.of("status", "ok"));
             }
         }
     }

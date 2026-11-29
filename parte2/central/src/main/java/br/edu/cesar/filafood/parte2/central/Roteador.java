@@ -1,5 +1,6 @@
 package br.edu.cesar.filafood.parte2.central;
 
+import br.edu.cesar.filafood.parte2.mensageria.Topologia;
 import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,15 +15,13 @@ import java.util.Optional;
  */
 public final class Roteador {
 
-    public static final String PREFIXO_DA_FILA = "pedidos.";
-
     private final Map<String, String> filaPorRegiao = new LinkedHashMap<>();
 
     public Roteador(List<String> regioesAtendidas) {
         for (String regiao : regioesAtendidas) {
             String normalizada = normalizar(regiao);
             if (!normalizada.isEmpty()) {
-                filaPorRegiao.put(normalizada, PREFIXO_DA_FILA + normalizada);
+                filaPorRegiao.put(normalizada, Topologia.filaDaRegiao(normalizada));
             }
         }
         if (filaPorRegiao.isEmpty()) {

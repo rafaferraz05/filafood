@@ -22,6 +22,10 @@
       <artifactId>persistencia</artifactId>
     </dependency>
     <dependency>
+      <groupId>br.edu.cesar.filafood.parte2</groupId>
+      <artifactId>mensageria</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
     </dependency>
@@ -37,6 +41,11 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>rabbitmq</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

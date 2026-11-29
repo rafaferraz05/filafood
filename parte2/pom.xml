@@ -14,6 +14,7 @@
 
   <modules>
     <module>persistencia</module>
+    <module>mensageria</module>
     <module>central</module>
   </modules>
 
@@ -25,6 +26,7 @@
     <testcontainers.version>1.21.4</testcontainers.version>
     <jackson.version>2.19.2</jackson.version>
     <hikaricp.version>6.3.3</hikaricp.version>
+    <amqp-client.version>5.38.0</amqp-client.version>
   </properties>
 
   <dependencyManagement>
@@ -33,6 +35,21 @@
         <groupId>br.edu.cesar.filafood.parte2</groupId>
         <artifactId>persistencia</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>br.edu.cesar.filafood.parte2</groupId>
+        <artifactId>mensageria</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.rabbitmq</groupId>
+        <artifactId>amqp-client</artifactId>
+        <version>${amqp-client.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.testcontainers</groupId>
+        <artifactId>rabbitmq</artifactId>
+        <version>${testcontainers.version}</version>
       </dependency>
       <dependency>
         <groupId>com.fasterxml.jackson.core</groupId>

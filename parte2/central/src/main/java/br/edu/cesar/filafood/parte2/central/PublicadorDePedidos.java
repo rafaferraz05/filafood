@@ -9,4 +9,9 @@ import java.io.IOException;
 public interface PublicadorDePedidos {
 
     void publicar(String fila, PedidoRecebido pedido) throws IOException;
+
+    /** Para o GET /saude: {@code false} quando a conexão com o broker caiu. */
+    default boolean disponivel() {
+        return true;
+    }
 }
