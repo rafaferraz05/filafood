@@ -95,26 +95,23 @@ services:
       start_period: 20s
     restart: on-failure
 
-  # Frente B: consumidor do restaurante, duas réplicas. Descomente quando restaurante/ existir
-  # (Dockerfile = cópia do central/Dockerfile com SERVICO=restaurante e CLASSE_PRINCIPAL).
-  # Sem container_name e sem porta no host, para o "replicas: 2" funcionar.
-  #
-  # restaurante:
-  #   build:
-  #     context: .
-  #     dockerfile: restaurante/Dockerfile
-  #   image: filafood-restaurante
-  #   environment:
-  #     <<: [*banco, *broker]
-  #     FALHAR_APOS_N: ${FALHAR_APOS_N:-0}
-  #   deploy:
-  #     replicas: 2
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     rabbitmq:
-  #       condition: service_healthy
-  #   restart: on-failure
+  # As réplicas consomem as mesmas filas e usam o mesmo banco.
+  restaurante:
+    build:
+      context: .
+      dockerfile: restaurante/Dockerfile
+    image: filafood-restaurante
+    environment:
+      <<: [*banco, *broker]
+      FALHAR_APOS_N: "${FALHAR_APOS_N:-0}"
+    deploy:
+      replicas: 2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
 
   # Frente D: job de fechamento, CPU-bound e sob demanda (profile), para não disputar CPU
   # com os consumidores no "up". Rode com: docker compose run --rm fechamento
