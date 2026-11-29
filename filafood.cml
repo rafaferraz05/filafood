@@ -430,3 +430,139 @@ BoundedContext Entrega {
         boolean despachar(@Entrega entrega, List<@Entregador> entregadores) : write;
     }
 }
+BoundedContext Fidelidade {
+    domainVisionStatement = "Mantém pontos por cliente, ofertas de recompensas e resgates sem efeitos duplicados."
+
+    Aggregate CatalogoDeRecompensa {
+        Entity Recompensa {
+            aggregateRoot
+            - OfertaDaRecompensa oferta
+            - EstadoDaRecompensa estado
+            def void editar(String nome, String produtoId, int quantidade, long custoEmPontos, boolean produtoAtivo);
+            def void desativar() : write [ ATIVA -> INATIVA ];
+            def void reativar() : write [ INATIVA -> ATIVA ];
+            def void excluir() : write [ ATIVA, INATIVA -> EXCLUIDA* ];
+            def boolean apareceNoCatalogo();
+        }
+        ValueObject OfertaDaRecompensa {
+            String recompensaId
+            String nome
+            String produtoId
+            int quantidade
+            long custoEmPontos
+        }
+        enum EstadoDaRecompensa {
+            aggregateLifecycle
+            ATIVA, INATIVA, EXCLUIDA
+        }
+    }
+
+    Aggregate ContaDoCliente {
+        Entity ContaDeFidelidade {
+            aggregateRoot
+            String clienteId
+            long saldo
+            - List<MovimentacaoDePontos> extrato
+            - List<Resgate> resgates
+            // Pedido é referência externa. Valor líquido já exclui taxa e itens gratuitos.
+            // Mesmo pedido/valor não repete crédito; valor divergente é recusado.
+            def boolean creditarEntrega(String pedidoId, BigDecimal valorProdutosPagos, DateTime momento);
+            // Débito e resgate pertencem à mesma fronteira de consistência.
+            def @Resgate resgatar(String resgateId, @Recompensa recompensa, DateTime momento);
+            def boolean cancelarResgate(String resgateId, DateTime momento);
+            def boolean vincularResgate(String resgateId, String pedidoId, String clienteDoPedido, boolean pedidoElegivel, boolean produtoDisponivel);
+            def boolean liberarResgate(String resgateId, String pedidoId, @MotivoDaLiberacao motivo);
+            def boolean concluirResgate(String resgateId, String pedidoId);
+        }
+        Entity Resgate {
+            String id
+            - OfertaDaRecompensa oferta
+            - EstadoDoResgate estado
+            String pedidoId
+            DateTime confirmadoEm
+        }
+        ValueObject MovimentacaoDePontos {
+            - TipoDeMovimentacaoDePontos tipo
+            String origem
+            long pontos
+            DateTime dataHora
+        }
+        enum EstadoDoResgate {
+            PENDENTE, VINCULADO, ENTREGUE, CANCELADO
+        }
+        enum MotivoDaLiberacao {
+            PEDIDO_CANCELADO, FALHA_DEFINITIVA, ESTOQUE_INSUFICIENTE
+        }
+        enum TipoDeMovimentacaoDePontos {
+            CREDITO_POR_ENTREGA, DEBITO_POR_RESGATE, DEVOLUCAO_DO_RESGATE
+        }
+    }
+}
+// F9: domínio local; criação de pedido, persistência e integração ainda pendentes.
+BoundedContext Recorrencia {
+    domainVisionStatement = "Agenda refeições autorizadas pelo cliente, limita produtos e preserva cada ocorrência sem decisão duplicada."
+    Aggregate PlanoDeRefeicoes {
+        Entity PlanoRecorrente {
+            aggregateRoot
+            String id
+            String clienteId
+            String nome
+            String enderecoId
+            BigDecimal limiteProdutos
+            - AgendaSemanal agenda
+            - List<ItemDoPlano> itens
+            - EstadoDoPlano estado
+            - List<Ocorrencia> ocorrencias
+            DateTime confirmadoEm
+            DateTime autorizadasDepoisDe
+            DateTime ultimaAlteracao
+            def boolean pausar(DateTime agora);
+            def boolean retomar(DateTime agora);
+            def boolean cancelar(DateTime agora);
+            def boolean pular(Date data, DateTime agora);
+            // Preços são recebidos da aplicação; não há consulta ao catálogo neste domínio.
+            def @Ocorrencia avaliarOcorrencia(Date data, List<@PrecoDoProduto> precos, DateTime agora);
+            def @Ocorrencia registrarPedido(Date data, String pedidoId);
+            def List<DateTime> proximasOcorrencias(DateTime agora, int quantidade);
+            def List<@Ocorrencia> autorizacoesPendentes();
+        }
+        ValueObject ItemDoPlano {
+            String produtoId
+            int quantidade
+        }
+        ValueObject AgendaSemanal {
+            List<String> dias
+            Date inicio
+            // Horários locais ISO; fuso IANA. No Java, LocalTime e ZoneId.
+            String geracao
+            String janelaInicio
+            String janelaFim
+            String fuso
+        }
+        Entity Ocorrencia {
+            - ChaveDaOcorrencia chave
+            - EstadoDaOcorrencia estado
+            DateTime registradaEm
+            - List<PrecoDoProduto> precosUnitarios
+            BigDecimal totalProdutos
+            String motivo
+            String pedidoId
+        }
+        ValueObject ChaveDaOcorrencia {
+            String planoId
+            Date data
+        }
+        ValueObject PrecoDoProduto {
+            String produtoId
+            BigDecimal precoUnitario
+        }
+        enum EstadoDoPlano {
+            ATIVO, PAUSADO, CANCELADO
+        }
+        enum EstadoDaOcorrencia {
+            PULADA, NAO_GERADA, AUTORIZADA, PEDIDO_REGISTRADO
+        }
+    }
+}
+
+

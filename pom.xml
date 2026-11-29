@@ -20,6 +20,8 @@
     <module>dominio-atendimento</module>
     <module>dominio-cardapio</module>
     <module>dominio-compras</module>
+    <module>dominio-fidelidade</module>
+    <module>dominio-recorrencia</module>
     <module>aplicacao</module>
     <module>infraestrutura</module>
     <module>apresentacao-vaadin</module>
