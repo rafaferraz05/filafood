@@ -92,6 +92,12 @@
           <artifactId>maven-surefire-plugin</artifactId>
           <version>3.5.2</version>
         </plugin>
+        <plugin>
+          <!-- copy-dependencies monta o lib/ das imagens Docker (ver central/Dockerfile). -->
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>3.8.1</version>
+        </plugin>
       </plugins>
     </pluginManagement>
   </build>

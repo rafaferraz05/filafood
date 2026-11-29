@@ -1,0 +1,11 @@
+# Contexto de build das imagens Java da Parte 2 (docker build -f <servico>/Dockerfile .).
+# Fora: saídas locais do Maven/IDE e o que não é código.
+**/target/
+**/.idea/
+**/.vscode/
+**/*.iml
+docs/
+db/
+fechamento/
+**/Dockerfile
+.dockerignore
