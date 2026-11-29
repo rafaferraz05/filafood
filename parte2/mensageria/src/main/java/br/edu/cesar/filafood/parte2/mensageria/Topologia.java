@@ -6,16 +6,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Filas do RabbitMQ, declaradas da mesma forma por quem publica (central) e por quem consome
- * (restaurante). A declaração é idempotente: o primeiro a subir cria, o segundo confirma.
- * Se os argumentos divergirem, o broker recusa (PRECONDITION_FAILED); por isso eles moram só
- * aqui.
+ * Define as filas do RabbitMQ usadas pela Central e pelo Restaurante.
+ * Os dois serviços usam a mesma declaração, então qualquer um pode subir primeiro.
  *
- * <p>Uma fila por região, {@code pedidos.<região>}, durável. A central publica no exchange
- * padrão, cuja chave de roteamento é o nome da fila.
+ * <p>Cada região tem uma fila principal durável, como {@code pedidos.centro},
+ * e duas filas auxiliares. A fila {@code .retry} espera dois segundos antes de
+ * devolver a mensagem à fila principal. A fila {@code .dlq} guarda as mensagens
+ * que o Restaurante encaminha após a terceira tentativa falhar.
  *
- * <p>Frente B: retry (fila com TTL) e DLQ entram em {@link #argumentosDaFila}. Mudar os
- * argumentos de uma fila que já existe exige recriar o volume do RabbitMQ.
+ * <p>A fila de retry usa quorum com encaminhamento {@code at-least-once}.
+ * O RabbitMQ mantém a mensagem na fila de retry até confirmar que ela foi
+ * aceita na fila principal.
  */
 public final class Topologia {
 
@@ -27,13 +28,26 @@ public final class Topologia {
         return PREFIXO_DA_FILA + regiaoNormalizada;
     }
 
-    public static void declarar(Channel canal, List<String> filas) throws IOException {
-        for (String fila : filas) {
-            canal.queueDeclare(fila, true, false, false, argumentosDaFila(fila));
-        }
-    }
+    public static String filaDeRetry(String fila) {
+    return fila + ".retry";
+}
 
-    static Map<String, Object> argumentosDaFila(String fila) {
-        return Map.of();
+public static String filaDeErro(String fila) {
+    return fila + ".dlq";
+}
+
+public static void declarar(Channel canal, List<String> filas) throws IOException {
+    for (String fila : filas) {
+        canal.queueDeclare(fila, true, false, false, Map.of());
+        canal.queueDeclare(filaDeErro(fila), true, false, false, Map.of());
+        canal.queueDeclare(filaDeRetry(fila), true, false, false, Map.of(
+                "x-queue-type", "quorum",
+                "x-message-ttl", 2000,
+                "x-dead-letter-exchange", "",
+                "x-dead-letter-routing-key", fila,
+                "x-dead-letter-strategy", "at-least-once",
+                "x-overflow", "reject-publish"
+        ));
     }
+}
 }

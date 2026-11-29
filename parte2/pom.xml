@@ -16,6 +16,7 @@
     <module>persistencia</module>
     <module>mensageria</module>
     <module>central</module>
+    <module>restaurante</module>
   </modules>
 
   <properties>
