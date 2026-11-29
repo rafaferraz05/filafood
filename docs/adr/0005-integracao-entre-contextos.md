@@ -1,6 +1,8 @@
 # 0005 — Integração entre contextos síncrona, com eventos in-process
 
-- **Status:** proposta, para ratificar na reunião do grupo.
+- **Status:** proposta, para ratificar na reunião do grupo. **Substituída na Parte 2 (`parte2/`)
+  pela [ADR 0014](0014-mensageria-rabbitmq-na-parte2.md)**, que adota RabbitMQ; continua valendo
+  para o monolito Vaadin.
 - **Data:** 2026-11-01
 - **Contexto:** F1, F2, F3, F4 e F6 precisam conversar (baixa ao iniciar preparo, entrega ao
   concluir, unidade e produto de referência); o plano quer decidir cedo entre chamada síncrona,

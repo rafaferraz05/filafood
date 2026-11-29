@@ -2,6 +2,272 @@
 
 Protótipo acadêmico de um sistema de distribuição de pedidos entre unidades de uma rede de restaurantes.
 
+> **Avaliação da Parte 2 (FCCPD):** a versão distribuída está em [`parte2/`](parte2/). As
+> instruções de execução e o relatório estão na seção [Parte 2 (FCCPD)](#parte-2-fccpd) logo abaixo.
+
+## Parte 2 (FCCPD)
+
+Versão distribuída do sistema da Parte 1: uma **central** recebe os pedidos por HTTP e os publica
+no **RabbitMQ**, numa fila por região; duas réplicas do **restaurante** consomem as filas e baixam o
+estoque no **Postgres**, que é a fonte única da verdade. Um job de **fechamento** separado faz o
+trabalho pesado em CPU com paralelismo medido. Java 21 puro (`amqp-client`, JDBC, HikariCP e
+Jackson), sem Spring.
+
+### Como executar
+
+Só precisa de Docker com Compose v2. Funciona num clone limpo, **sem `.env`**: todas as variáveis
+têm valor padrão no `parte2/docker-compose.yml`.
+
+```bash
+git clone https://github.com/rafaferraz05/filafood.git
+cd filafood/parte2
+docker compose up -d --build --wait        # postgres, rabbitmq, central e 2 restaurantes
+```
+
+Enviar e consultar um pedido (bash, Git Bash ou WSL):
+
+```bash
+curl -i -X POST localhost:8088/pedidos -H "Content-Type: application/json" \
+     -d '{"id":"p-1","cliente":"Ana","regiao":"centro","itens":[{"insumo":"Pao","quantidade":1}]}'
+curl localhost:8088/pedidos/p-1             # {"id":"p-1","estado":"CONCLUIDO"} depois de processado
+```
+
+No PowerShell, use `Invoke-RestMethod` (o `curl` do Windows PowerShell é outro comando):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8088/pedidos -ContentType 'application/json' `
+  -Body '{"id":"p-1","cliente":"Ana","regiao":"centro","itens":[{"insumo":"Pao","quantidade":1}]}'
+Invoke-RestMethod http://localhost:8088/pedidos/p-1
+```
+
+| Para | Comando ou endereço |
+| --- | --- |
+| Ver o consumo e as reentregas | `docker compose logs -f restaurante` |
+| Painel do RabbitMQ (filas, mensagens prontas e sem ack) | <http://localhost:15672>, usuário `filafood`, senha `filafood` |
+| Consultar o banco | `docker compose exec postgres psql -U filafood -c "SELECT * FROM estoque"` |
+| Rodar o job de fechamento (paralelismo) | `docker compose run --rm fechamento` |
+| Rodar os testes da Parte 2 (Postgres real via Testcontainers) | `./mvnw -f parte2/pom.xml test` na raiz (Windows: `.\mvnw.cmd`) |
+| Derrubar tudo e apagar estoque e filas | `docker compose down -v` |
+| Roteiro da demonstração, passo a passo | `parte2/scripts/demo.sh` e [`parte2/docs/apresentacao.md`](parte2/docs/apresentacao.md) |
+
+Respostas do `POST /pedidos`: `202` aceito, `200` id já recebido (nada é gravado nem publicado de
+novo), `400` pedido inválido, `422` região não atendida, `503` broker indisponível (o pedido não fica
+gravado; o cliente tenta de novo). `GET /saude` responde `200` só quando banco e broker respondem; é o
+healthcheck da central no compose.
+
+Variáveis opcionais: `CENTRAL_PORTA_HOST` (padrão 8088; a 8080 costuma estar ocupada),
+`RABBITMQ_PAINEL_PORTA_HOST` (15672), `DB_PASSWORD`, `RABBITMQ_USUARIO`, `RABBITMQ_SENHA`,
+`REGIOES` (`centro,boaviagem`) e `FALHAR_APOS_N` (0 desliga; veja o teste de falha).
+
+### Arquitetura
+
+Os nomes abaixo são os serviços do `parte2/docker-compose.yml` e os containers que o compose cria
+(projeto `filafood-parte2`).
+
+```mermaid
+flowchart LR
+    cliente["cliente ou gerador de carga<br/>curl, demo.sh"]
+    navegador["navegador"]
+
+    subgraph projeto["docker compose: projeto filafood-parte2"]
+        central["central<br/>filafood-parte2-central-1<br/>API HTTP, roteia por região"]
+
+        subgraph rabbitmq["rabbitmq · filafood-parte2-rabbitmq-1"]
+            filas[["pedidos.centro<br/>pedidos.boaviagem<br/>(duráveis)"]]
+            retry[["pedidos.centro.retry<br/>pedidos.boaviagem.retry<br/>(quorum, TTL 2 s)"]]
+            dlq[["pedidos.centro.dlq<br/>pedidos.boaviagem.dlq"]]
+        end
+
+        r1["restaurante réplica 1<br/>filafood-parte2-restaurante-1"]
+        r2["restaurante réplica 2<br/>filafood-parte2-restaurante-2"]
+
+        postgres[("postgres<br/>filafood-parte2-postgres-1<br/>estoque · pedidos ·<br/>mensagem_processada")]
+
+        fechamento["fechamento<br/>profile fechamento, docker compose run<br/>ForkJoinPool, dados em memória (seed 42)"]
+    end
+
+    cliente -- "POST /pedidos<br/>host :8088 → 8080" --> central
+    central -- "(1) grava ENVIADO" --> postgres
+    central -- "(2) publica persistente<br/>e espera o confirm<br/>(3) só então commit" --> filas
+    filas -- "prefetch 1<br/>ack manual" --> r1 & r2
+    r1 & r2 -- "uma transação: lock do pedido,<br/>idempotência, baixa, estado" --> postgres
+    r1 & r2 -. "falha, tentativa 1 ou 2" .-> retry
+    retry -. "TTL expira (dead-letter)" .-> filas
+    r1 & r2 -. "3ª falha" .-> dlq
+    navegador -- "painel :15672" --> rabbitmq
+```
+
+Por que cada parte é um serviço separado:
+
+| Serviço | Responsabilidade | Por que separado |
+| --- | --- | --- |
+| `central` | Valida o pedido, escolhe a fila da região, grava `ENVIADO` e publica | Continua aceitando pedidos mesmo com a cozinha lenta ou fora do ar; a resposta não depende do restaurante. |
+| `rabbitmq` | Filas duráveis por região, retry com TTL e DLQ | Desacopla os dois lados e guarda o que ainda não foi processado. Decisão no [ADR 0014](docs/adr/0014-mensageria-rabbitmq-na-parte2.md). |
+| `restaurante` (2 réplicas) | Consome as filas e aplica o pedido no banco | Escala com réplicas (consumidores concorrentes na mesma fila) e pode cair sem derrubar a entrada de pedidos. Cada réplica consome **todas** as regiões de `REGIOES`. |
+| `postgres` | Estoque, estado dos pedidos e mensagens já processadas | Fonte única da verdade: as réplicas não guardam saldo em memória, então não há cópias para sincronizar. |
+| `fechamento` | Explosão das fichas técnicas de 2 milhões de pedidos | Pesado em CPU; separado e sob demanda (`profiles`), não rouba processador dos consumidores no `up`. Não usa rede nem banco: gera os dados com seed fixa. |
+
+Fluxo de um pedido, do código:
+
+1. **Central** (`parte2/central`, `ServicoDePedidos`): abre a transação, grava o pedido como `ENVIADO`
+   e publica na fila da região com `deliveryMode=2`, `mandatory=true` e **publisher confirms**
+   (`PublicadorRabbitMQ`). Só faz commit depois do confirm do broker. Se a publicação falhar, faz
+   rollback e responde `503`: não fica pedido `ENVIADO` sem mensagem.
+2. **Restaurante** (`parte2/restaurante`, `Restaurante` e `ConsumidorDePedidos`): recebe com `prefetch 1`
+   e ack manual e, **numa só transação**, trava o pedido (`SELECT ... FOR UPDATE`), registra o id em
+   `mensagem_processada`, passa a `EM_PREPARO`, baixa o estoque e conclui (`CONCLUIDO`) ou, se faltar
+   saldo, volta ao savepoint e recusa (`RECUSADO`). O **ack só sai depois do commit**.
+3. **Erro no processamento**: a mensagem é republicada (com confirm) em `.retry` com o cabeçalho
+   `tentativa`; o TTL de 2 s a devolve à fila principal. Na terceira falha ela vai para `.dlq`.
+   Se a mensagem chegar antes do commit da central (`PEDIDO_NAO_VISIVEL`), ela também passa pelo retry.
+
+### Mensageria e garantias
+
+- **Nada se perde no broker:** filas duráveis, mensagens persistentes e publisher confirms; o volume
+  `rabbitmq-dados` com `hostname` fixo mantém as mensagens quando o container é recriado.
+- **At-least-once com efeito único:** a mensagem pode ser entregue mais de uma vez (queda entre o
+  commit e o ack), mas a tabela `mensagem_processada` (chave `pedido_id`, gravada na mesma transação
+  da baixa) faz a reentrega virar `DUPLICADO`, que só recebe ack. O estoque é baixado uma única vez.
+- **Pedido duplicado na entrada:** o mesmo `id` enviado duas vezes à central esbarra na chave
+  primária de `pedidos` e recebe `200` sem nova publicação.
+- **Mensagem envenenada:** depois de 3 tentativas vai para a DLQ e não trava a fila.
+
+### Consistência
+
+Forte no saldo do estoque e no estado do pedido; eventual no status que o cliente vê. O texto
+completo, com as alternativas descartadas e os testes, está em
+[`parte2/docs/consistencia.md`](parte2/docs/consistencia.md). Em resumo:
+
+- A baixa é `UPDATE estoque SET saldo = saldo - q WHERE insumo = ? AND saldo >= q`, insumos sempre em
+  ordem alfabética (sem deadlock), e o schema tem `CHECK (saldo >= 0)` como última defesa
+  (`parte2/persistencia/BaixaDeEstoque`, `parte2/db/001_schema.sql`).
+- Cada transição de estado é um `UPDATE ... WHERE estado = <origem>`; cancelar e iniciar o preparo
+  partem de `ENVIADO` e **só um vence** (`parte2/persistencia/Pedidos`).
+- O cliente recebe `202` com o pedido em `ENVIADO` e vê o desfecho depois, em `GET /pedidos/{id}`.
+- Evidências (Testcontainers, `./mvnw -f parte2/pom.xml test`): 50 pedidos simultâneos para saldo 10
+  aprovam exatamente 10; 400 baixas em ordem inversa sem deadlock; 200 corridas de cancelar contra
+  preparar com um vencedor em cada. A API ainda não expõe cancelamento, então essa corrida é
+  demonstrada pelos testes, não pelo `POST`.
+
+### Paralelismo e benchmark
+
+**Onde está o trecho paralelo:** `parte2/fechamento/Fechamento.java`, classe `Fechamento`, método
+`paralelo(List<Pedido>, int threads)`. Ele cria um `ForkJoinPool` com o número de threads pedido e,
+dentro dele, faz `parallelStream().collect(...)`: cada subtarefa acumula num `HashMap` local e os
+mapas são somados no combinador ao final, sem estado compartilhado nem lock. O método `sequencial`
+faz a mesma conta num laço, e o `main` confere que o resultado paralelo é **igual** ao sequencial em
+toda repetição (lança exceção se não for).
+
+**Tarefa:** explosão das fichas técnicas no fechamento do período, isto é, somar o consumo de cada
+insumo em 2 milhões de pedidos (1 a 3 itens cada) gerados com `Random(42)`.
+
+**Metodologia:** 3 rodadas de aquecimento da JVM, 5 repetições medidas por configuração,
+`System.nanoTime()` sem contar a geração dos dados. Máquina: Intel Core i5-10210U (4 núcleos
+físicos, 8 lógicos), cerca de 8 GB de RAM, Windows, JDK 21, heap máximo de 2 GB. Detalhes, CSV e
+gráfico em [`docs/benchmarks/`](docs/benchmarks/README.md).
+
+| Configuração | Tempo médio | Speedup sobre o sequencial |
+| --- | ---: | ---: |
+| Sequencial | 442,55 ms | 1,00x |
+| ForkJoinPool, 1 thread | 351,08 ms | 1,26x |
+| 2 threads | 219,47 ms | 2,02x |
+| 4 threads | 177,61 ms | 2,49x |
+| 8 threads | 129,72 ms | 3,41x |
+| 16 threads | 132,03 ms | 3,35x |
+
+![Benchmark do fechamento](docs/benchmarks/fechamento.png)
+
+**Interpretação:**
+
+- **Por que ganha:** cada pedido é independente e o acumulador é local a cada subtarefa, então o
+  trabalho se divide sem contenção; o único passo serial é somar alguns mapas pequenos no fim.
+- **Onde parou de crescer:** em 8 threads, que é o número de processadores lógicos da máquina. Com 16
+  há mais threads do que núcleos para executá-las, e o custo de escalonamento come o ganho (3,35x).
+- **Por que não é linear:** de 4 para 8 threads os núcleos extras são hyper-threading, que divide o
+  mesmo núcleo físico. Além disso, o laço lê 2 milhões de objetos espalhados na memória e o `merge`
+  cria um `Long` novo a cada soma, então parte do tempo vai para memória e coleta de lixo, que não
+  escalam com threads. Esta segunda explicação é a hipótese mais provável; não foi medida com profiler.
+- **Ressalva:** o ForkJoinPool com 1 thread foi mais rápido que o laço sequencial (1,26x), o que
+  indica diferença de implementação ou de otimização da JIT entre os dois caminhos. Medido contra a
+  versão de 1 thread, o ganho em 8 threads é de 2,71x.
+
+**Benchmark dos consumidores (frente D, pendente):** `scripts/benchmark.sh` com 1, 2 e 4
+restaurantes (`docker compose up -d --scale restaurante=N`), 2.000 pedidos, 3 a 5 repetições,
+throughput e latência p50, p95 e p99. Tabela a preencher com os números reais:
+
+| Consumidores | Throughput (pedidos/s) | p50 | p95 | p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | | | | |
+| 2 | | | | |
+| 4 | | | | |
+
+Gargalos que o código permite prever e que os números devem confirmar ou descartar: cada réplica
+processa uma mensagem por vez em cada fila (`basicQos(1)` e um canal por fila); todos os pedidos que
+usam o mesmo insumo disputam a mesma linha de `estoque` no Postgres; e a central espera o confirm de
+cada publicação, com no máximo 16 canais e 16 conexões de banco.
+
+### Tolerância a falhas
+
+Demonstração: um restaurante morre **depois do commit e antes do ack**, volta sozinho e a mensagem é
+reentregue sem baixar o estoque duas vezes.
+
+```bash
+cd parte2
+FALHAR_APOS_N=3 docker compose up -d --build --wait   # PowerShell: $env:FALHAR_APOS_N=3; docker compose up -d --build --wait
+for i in $(seq 1 6); do
+  curl -s -o /dev/null -X POST localhost:8088/pedidos -H "Content-Type: application/json" \
+       -d "{\"id\":\"falha-$i\",\"cliente\":\"Ana\",\"regiao\":\"centro\",\"itens\":[{\"insumo\":\"Pao\",\"quantidade\":1}]}"
+done
+docker compose logs restaurante | grep -E "falha antes do ACK|redelivered=true|DUPLICADO"
+docker compose ps restaurante                          # coluna STATUS mostra o restart
+docker compose exec postgres psql -U filafood -c "SELECT saldo FROM estoque WHERE insumo = 'Pao'"
+```
+
+Como funciona: com `FALHAR_APOS_N=3`, cada réplica, no terceiro pedido que processar, faz o commit e
+chama `Runtime.halt(17)` antes do ack (`parte2/restaurante/FalhaSimulada`). O RabbitMQ percebe a
+conexão caída e devolve a mensagem sem ack à fila com `redelivered=true`; `restart: on-failure`
+sobe o container de novo. A outra réplica ou a própria, ao voltar, recebe a mensagem, encontra o id
+em `mensagem_processada`, responde `DUPLICADO` e dá ack. A falha acontece uma vez por container
+(um arquivo marcador em `/tmp` impede que ela se repita depois do restart). O saldo de `Pao` cai
+exatamente 6.
+
+Sequência de linhas que o código imprime (o pedido `falha-3` é um exemplo; o id real depende de
+qual réplica recebeu cada mensagem):
+
+```text
+[restaurante] pedido=falha-3 redelivered=false
+[restaurante] pedido=falha-3 commit concluído; falha antes do ACK
+[restaurante] Consumindo pedidos.centro                  (container reiniciado)
+[restaurante] pedido=falha-3 redelivered=true
+[restaurante] pedido=falha-3 resultado=DUPLICADO ACK enviado
+```
+
+<!-- TODO (equipe): substituir o bloco acima por um trecho real de `docker compose logs restaurante`
+     do ensaio, com os prefixos dos containers (filafood-parte2-restaurante-1 | ...). -->
+
+Outras falhas cobertas pelo desenho:
+
+| Falha | O que acontece |
+| --- | --- |
+| Restaurante fora do ar | A central continua respondendo `202`; as mensagens acumulam na fila (visível no painel) e são consumidas quando ele volta. |
+| Broker fora do ar | A central responde `503` e não grava o pedido; o cliente reenvia. Os dois serviços reconectam sozinhos (`AutomaticRecovery`). |
+| Postgres fora do ar | Os restaurantes não conseguem processar; a mensagem vai para o retry e, após 3 tentativas, para a DLQ, sem perda. Para indisponibilidades longas, a DLQ precisa ser reprocessada manualmente. |
+| Broker confirma e o commit da central falha | Sobra uma mensagem de pedido inexistente: o restaurante não o encontra no banco, ela passa pelo retry e termina na DLQ. Fechar essa janela exigiria outbox transacional (fora do escopo, ver ADR 0014). |
+
+### Limitações
+
+- Uma instância de cada: RabbitMQ e Postgres sem cluster nem réplica. A tolerância a falhas
+  demonstrada é a dos consumidores, não a do broker ou do banco.
+- Sem ordem garantida entre pedidos: com duas réplicas e o retry, um pedido posterior pode ser
+  processado antes de um anterior.
+- O fechamento usa dados gerados em memória, não os pedidos do Postgres.
+- A API não tem cancelamento nem autenticação.
+
+### Uso de IA na Parte 2
+
+Os prompts, o que foi aceito, rejeitado ou corrigido e por quê estão na seção Parte 2 do
+[`DIARIO-IA.md`](DIARIO-IA.md#parte-2-fccpd).
+
 ## Documentação
 
 | Artefato | Arquivo | Nível do DDD |
@@ -77,7 +343,7 @@ As seções abaixo descrevem a Parte 1 do trabalho — o protótipo local de con
 
 Executar em um único computador uma simulação na qual vários clientes enviam pedidos ao mesmo tempo. O servidor central escolhe uma unidade que atende o endereço e encaminha o pedido para sua fila.
 
-## Arquitetura atual
+## Arquitetura da Parte 1
 
 ```text
 Clientes simultâneos (ExecutorService)
@@ -148,6 +414,8 @@ O `PedidoRequest` contém `pedido_id`, `cliente`, `endereco` e uma lista de iten
 gRPC foi escolhido para a futura comunicação interna entre o servidor central e as unidades porque oferece um contrato explícito no arquivo `.proto`, geração de código e mensagens compactas. REST continuaria adequado para uma API pública acessada por navegador ou aplicativo, mas não é necessário no enlace interno desta etapa.
 
 As dependências e o plugin do gRPC ainda não foram adicionados. Assim, esta primeira versão continua pequena e executável somente com Java.
+
+Na Parte 2 a equipe trocou o gRPC síncrono por mensageria assíncrona com RabbitMQ, para que a central não dependa da disponibilidade da cozinha; a decisão está no [ADR 0014](docs/adr/0014-mensageria-rabbitmq-na-parte2.md).
 
 ## Como executar no Eclipse
 

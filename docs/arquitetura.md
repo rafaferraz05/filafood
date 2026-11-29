@@ -189,6 +189,8 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 | 0010 | padrões de projeto em F1 |
 | 0011 | pedido de referência enquanto a F4 não existe |
 | 0012 | estrutura e nomenclatura do modelo de referência (`pai`, `aplicacao`, `infraestrutura`, `apresentacao-vaadin`) |
+| 0013 | F2 entrega: modelo, persistência e Observer |
+| 0014 | Parte 2: mensageria assíncrona com RabbitMQ (substitui a 0005 em `parte2/`) |
 
 ## 9. Limites conhecidos
 
@@ -196,5 +198,8 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
   `PedidoRepositorioAplicacao` são adaptadores de referência (ADR 0011), substituídos quando F4 e F6
   chegarem.
 - Sem ContextMap no CML (ADR 0008); o estratégico depende dos donos de F3–F11.
-- Concorrência (G-11) não está coberta: falta lock otimista e teste concorrente no banco.
+- Concorrência (G-11) está coberta só em parte: há lock otimista (`@Version`) em `EntregaJpa`,
+  `EntregadorJpa`, `ContaDeFidelidadeJpa`, `RecompensaJpa` e `PlanoRecorrenteJpa`, mas o estoque do
+  monolito não tem proteção no banco nem teste concorrente. Na Parte 2 o estoque é protegido no
+  Postgres (`parte2/docs/consistencia.md`).
 - Build de produção do Vaadin não está configurado; a aplicação roda em dev mode.
