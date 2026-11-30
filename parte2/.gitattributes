@@ -1,0 +1,5 @@
+# Scripts de shell e SQL sempre com LF, mesmo em quem clona no Windows (core.autocrlf=true):
+# com CRLF o bash dos scripts quebra ($'\r': command not found) e o shebang não funciona.
+*.sh  text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
