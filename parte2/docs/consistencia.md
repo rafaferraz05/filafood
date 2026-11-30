@@ -56,6 +56,11 @@ UPDATE pedidos SET estado = 'EM_PREPARO' WHERE id = :id AND estado = 'ENVIADO'  
 UPDATE pedidos SET estado = 'CANCELADO'  WHERE id = :id AND estado = 'ENVIADO'   -- cancelar
 ```
 
+Pela API, o cancelamento é o `POST /pedidos/{id}/cancelar` da central (com um `motivo`). Se o
+restaurante já processou o pedido, a resposta é `409`; repetir o cancelamento responde `200` com
+`jaCancelado: true`. A mensagem original continua na fila: quando o restaurante a consome, encontra
+`CANCELADO`, responde `JA_ENCERRADO` e só dá ack, sem baixar nada.
+
 ```text
 ENVIADO ──iniciarPreparo──► EM_PREPARO ──concluir──► CONCLUIDO
    ├──cancelar──► CANCELADO        (com motivo)
@@ -67,17 +72,37 @@ comandos. O que chega depois encontra o estado já mudado, altera 0 linhas e rec
 **só um vence**. O schema também barra estados inválidos e recusas ou cancelamentos sem motivo
 (`CHECK`).
 
-O consumidor do restaurante inicia o preparo e baixa o estoque **na mesma transação**. No
-glossário, "em preparo" significa que a unidade já consumiu os insumos:
+O consumidor do restaurante
+([`ConsumidorDePedidos`](../restaurante/src/main/java/br/edu/cesar/filafood/parte2/restaurante/ConsumidorDePedidos.java))
+processa cada mensagem numa **única transação**. No glossário, "em preparo" significa que a
+unidade já consumiu os insumos; como o preparo é instantâneo na simulação, o pedido passa por
+`EM_PREPARO` e chega a `CONCLUIDO` dentro da mesma transação, e ninguém de fora chega a ver
+`EM_PREPARO` gravado:
 
 ```text
 BEGIN
-  iniciarPreparo(id)       -- trava o pedido e barra o cancelamento
-  baixar(itens)            -- se faltar saldo: ROLLBACK e recusar(id, motivo) numa transação nova
-  registrar mensagem processada   -- frente B (idempotência), na mesma transação
+  SELECT estado FROM pedidos WHERE id = :id FOR UPDATE
+      -- trava a linha do pedido: duas cópias da mesma mensagem (reentrega) ficam em fila aqui
+      -- se o pedido ainda não está visível (a central publica antes do commit): ROLLBACK,
+      --   o restaurante espera 5 x 50 ms e tenta de novo; persistindo, manda para o retry
+  INSERT INTO mensagem_processada (pedido_id) ... ON CONFLICT DO NOTHING
+      -- 0 linhas = mensagem já processada: resultado DUPLICADO, COMMIT e ack (nada é baixado)
+  se o pedido já está CANCELADO, RECUSADO ou CONCLUIDO: resultado JA_ENCERRADO, COMMIT e ack
+  SAVEPOINT antes_do_preparo
+  iniciarPreparo(id)                  -- ENVIADO -> EM_PREPARO (UPDATE condicional)
+  baixar(itens)                       -- UPDATE condicional por insumo, em ordem alfabética
+      -- se faltar saldo: ROLLBACK TO antes_do_preparo e recusar(id, 'Estoque insuficiente.')
+      --   na MESMA transação: ENVIADO -> RECUSADO, sem baixa parcial
+  concluir(id)                        -- EM_PREPARO -> CONCLUIDO
 COMMIT
-ack da mensagem ao RabbitMQ     -- só depois do commit
+ack da mensagem ao RabbitMQ           -- só depois do commit
 ```
+
+O registro em `mensagem_processada` fica na mesma transação da baixa: ou os dois são gravados,
+ou nenhum. Se o processo morrer entre o `COMMIT` e o ack, a reentrega encontra a linha e vira
+`DUPLICADO`. Se o banco cair no meio, o rollback desfaz os dois e a mensagem volta para a fila
+**sem contar tentativa** (requeue por indisponibilidade do banco, ver
+[`requeue-banco.md`](requeue-banco.md)).
 
 ## Consistência eventual no status visto pelo cliente
 
@@ -85,8 +110,8 @@ O `POST /pedidos` grava o pedido como `ENVIADO`, publica a mensagem e responde *
 cozinha**. Por isso:
 
 - Logo depois da resposta, o cliente vê `ENVIADO`, mesmo que o pedido vá ser recusado por falta
-  de saldo. O desfecho (`EM_PREPARO`, `RECUSADO` ou `CANCELADO`) só aparece quando uma réplica
-  consumir a mensagem. Esse atraso é o tamanho da fila mais o tempo de processamento, e cresce
+  de saldo. O desfecho (`CONCLUIDO` ou `RECUSADO`) só aparece quando uma réplica consumir a
+  mensagem; `CANCELADO` aparece assim que o `POST /pedidos/{id}/cancelar` vence a corrida. Esse atraso é o tamanho da fila mais o tempo de processamento, e cresce
   com o consumidor lento da demo.
 - Se uma réplica cair entre o commit e o ack, a mensagem é entregue de novo
   (`redelivered=true`). A entrega é **at-least-once**, e a idempotência da frente B (tabela
@@ -105,7 +130,7 @@ em serviços e o broker existem para evitar.
 | Alternativa | Por que não |
 | --- | --- |
 | `SELECT` e depois `UPDATE` no Java | Abre a janela de leitura desatualizada entre réplicas; é exatamente a venda dupla. |
-| `SELECT ... FOR UPDATE` | Também funciona, mas são dois comandos e um lock mais longo; o UPDATE condicional faz o mesmo em um. |
+| `SELECT ... FOR UPDATE` no estoque | Também funciona, mas são dois comandos e um lock mais longo; o UPDATE condicional faz o mesmo em um. (O consumidor usa `FOR UPDATE` só na linha do **pedido**, para serializar cópias da mesma mensagem; o saldo continua com o UPDATE condicional.) |
 | Lock otimista (`@Version` e nova tentativa) | Com 50 pedidos para saldo 10, quase todas as transações conflitariam e repetiriam. Lock otimista é bom quando conflito é raro, e aqui conflito é o caso comum. |
 | Isolamento SERIALIZABLE | Aborta transações com erro de serialização e exige repetir. O UPDATE condicional já resolve a corrida em READ COMMITTED. |
 | Lock distribuído (Redis etc.) | Mais um serviço que pode cair, para proteger um dado que já mora no Postgres. |
@@ -113,7 +138,8 @@ em serviços e o broker existem para evitar.
 
 **Custo da escolha (CAP):** no estoque escolhemos consistência em vez de disponibilidade. Se o
 Postgres cair, os restaurantes param de processar. Nada se perde nesse caso: as mensagens ficam
-duráveis no RabbitMQ e são consumidas quando o banco volta.
+duráveis no RabbitMQ, voltam para a fila sem contar tentativa (não vão para a DLQ por causa da
+queda) e são consumidas quando o banco volta.
 
 ## Evidências
 
@@ -128,6 +154,33 @@ Todas vêm de `.\mvnw.cmd -f parte2/pom.xml test`, com 17 testes contra o Postgr
 | Cancelar contra iniciar preparo, 200 corridas | `CancelamentoConcorrenteTest.emCadaCorridaExatamenteUmVence` | Um vencedor em todas: `preparo venceu 106, cancelamento venceu 94` |
 | Preparo com baixa contra cancelamento, 200 corridas | `CancelamentoConcorrenteTest.preparoComBaixaContraCancelamentoNuncaConsomeInsumoDePedidoCancelado` | Só os pedidos em preparo consumiram insumo |
 
-A demo com o sistema distribuído (saldo 10, 50 pedidos pelo `POST /pedidos` em 2 réplicas, mais
-um pedido duplicado) é o script da frente C que depende da central (frente A) e do consumidor
-(frente B). O resultado esperado é o mesmo da primeira linha da tabela.
+### Demo com o sistema distribuído
+
+`parte2/scripts/demo-consistencia.sh` (também chamado pelo passo 5 de `scripts/demo.sh`) repete o
+primeiro conflito da tabela pelo caminho real: saldo de Pão 10, 50 `POST /pedidos` simultâneos
+divididos entre `pedidos.centro` e `pedidos.boaviagem`, consumidos pelas 2 réplicas, mais um pedido
+duplicado pela API e uma cópia da mesma mensagem publicada direto no RabbitMQ (simula a reentrega).
+
+```bash
+cd parte2
+bash scripts/demo-consistencia.sh --subir
+```
+
+Resultado da execução de 29/11 (Windows 11, Docker Desktop 4.100.1, clone limpo da `main`):
+
+| Verificação | Resultado |
+| --- | --- |
+| Respostas da central | 50 × `202` e o duplicado com `200` (sem 51º pedido) |
+| Desfecho | 10 `CONCLUIDO`, 40 `RECUSADO` (`Estoque insuficiente.`), saldo final 0 |
+| Idempotência | 50 linhas em `mensagem_processada`; a cópia publicada no broker virou `resultado=DUPLICADO` e só recebeu ack |
+| Réplicas | `restaurante-1`: 4 concluídos e 20 recusados; `restaurante-2`: 6 concluídos e 20 recusados |
+| CHECK | `UPDATE` sem condição rejeitado: `violates check constraint "estoque_saldo_nao_negativo"` |
+
+Trecho do log da cópia duplicada:
+
+```text
+restaurante-1  | [restaurante] pedido=c4-221017-02 redelivered=false
+restaurante-1  | [restaurante] pedido=c4-221017-02 resultado=CONCLUIDO ACK enviado
+restaurante-1  | [restaurante] pedido=c4-221017-02 redelivered=false
+restaurante-1  | [restaurante] pedido=c4-221017-02 resultado=DUPLICADO ACK enviado
+```

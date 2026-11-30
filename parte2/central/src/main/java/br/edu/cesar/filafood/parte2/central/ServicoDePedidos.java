@@ -14,11 +14,15 @@ import javax.sql.DataSource;
  * o rollback tira o pedido do banco e o cliente recebe 503 para tentar de novo. Assim não
  * fica pedido ENVIADO sem mensagem na fila.
  *
+ * <p>Como a publicação acontece antes do commit, o restaurante pode receber a mensagem antes
+ * de o pedido ficar visível. Ele não encontra a linha ({@code PEDIDO_NAO_VISIVEL}), espera
+ * 5 x 50 ms e tenta de novo; na prática o commit já aconteceu e o pedido é processado.
+ *
  * <p>Janela restante: o broker confirma e o commit falha logo depois (banco cai nesse
- * instante). Sobra uma mensagem de um pedido que não está no banco; o consumidor a descarta,
- * porque {@code Pedidos.iniciarPreparo} devolve {@code false} para id inexistente. O inverso
- * (pedido no banco sem mensagem) não acontece. Fechar a janela por completo exigiria um
- * outbox transacional, que fica fora do escopo.
+ * instante). Sobra uma mensagem de um pedido que não está no banco; o restaurante não o
+ * encontra, a mensagem passa pela fila de retry e, depois de 3 tentativas, termina na DLQ,
+ * sem baixar estoque. O inverso (pedido no banco sem mensagem) não acontece. Fechar a janela
+ * por completo exigiria um outbox transacional, que fica fora do escopo.
  */
 public final class ServicoDePedidos {
 
