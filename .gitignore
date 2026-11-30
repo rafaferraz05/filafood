@@ -24,3 +24,10 @@ apresentacao-vaadin/vite.config.ts
 apresentacao-vaadin/tsconfig.json
 apresentacao-vaadin/types.d.ts
 apresentacao-vaadin/vite.generated.ts
+
+# E2E Playwright e cache local do npm
+.npm-cache/
+e2e/test-results/
+e2e/playwright-report/
+e2e/.last-run.json
+.e2e-*.err

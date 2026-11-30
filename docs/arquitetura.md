@@ -157,9 +157,12 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 | `V001` | `insumo`, `movimentacao_estoque` (checks de tipo, motivo, quantidade e custo) |
 | `V002` | `produto`, `ficha_tecnica`, `item_ficha_tecnica` |
 | `V003` | `pedido`, `item_pedido` (referência enquanto a F4 não existe) |
-| `V005` | `entregador`, `entregador_zona`, `zona_entrega`, `entrega`, `transicao_entrega`; valor/endereço no `pedido` |
-| `V006` | tabelas de compras (F7) |
-| `V900..V905` | seed de dev: insumos, produtos/fichas, pedido #1337, cardápio e entregas |
+| `V005` | tabelas de compras (F7) |
+| `V006` | `entregador`, `entregador_zona`, `zona_entrega`, `entrega`, `transicao_entrega`; valor/endereço no `pedido` |
+| `V007` | recorrência (F9) |
+| `V008` | fidelidade (F8) |
+| `V009` | versão otimista em `insumo` |
+| `V900..V906` | seed de dev: insumos, produtos/fichas, pedido #1337, cardápio, entregas e pedidos do preparo |
 
 `ddl-auto: validate`: o schema vem só do Flyway e o Hibernate falha no boot se o mapeamento divergir.
 `movimentacao_estoque` é append-only: nenhum caminho de código altera ou apaga movimentação.
@@ -183,7 +186,7 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 | 0004 | mapeamento JPA separado do domínio |
 | 0005 | integração entre contextos síncrona, com eventos in-process |
 | 0006 | perfil sem login na demonstração |
-| 0007 | teste de interface com Playwright (não implementado) |
+| 0007 | teste de interface com Playwright (implementado em `e2e/`) |
 | 0008 | escopo do CML: tático de F1/F2 |
 | 0009 | teste de integração sem Spring Test (Testcontainers) |
 | 0010 | padrões de projeto em F1 |

@@ -62,6 +62,7 @@ public class MinhasEntregasRota extends Div {
         seletor.setItems(ativos);
         seletor.setItemLabelGenerator(EntregadorResumo::nome);
         seletor.setWidth("240px");
+        seletor.setId("seletor-entregador");
         if (!ativos.isEmpty()) {
             seletor.setValue(ativos.get(0));
         }
@@ -72,6 +73,7 @@ public class MinhasEntregasRota extends Div {
 
         aviso.setVisible(false);
         entregaSeletor.setWidth("360px");
+        entregaSeletor.setId("seletor-entrega");
         entregaSeletor.setItemLabelGenerator(entrega -> Identificadores.pedido(entrega.pedido())
                 + " · " + entrega.estado().name().toLowerCase().replace('_', ' ') + " · " + entrega.endereco());
         entregaSeletor.addValueChangeListener(evento -> {
@@ -187,7 +189,9 @@ public class MinhasEntregasRota extends Div {
                 + "ou uma falha."));
         Div acoes = new Div();
         acoes.addClassName("acoes-form");
-        acoes.add(Acao.primario("Registrar retirada", () -> registrarRetirada(entrega)));
+        var retirada = Acao.primario("Registrar retirada", () -> registrarRetirada(entrega));
+        retirada.setId("btn-registrar-retirada");
+        acoes.add(retirada);
         corpo.add(acoes);
         card.add(corpo);
         return card;
@@ -231,8 +235,11 @@ public class MinhasEntregasRota extends Div {
         card.add(titulo("Registrar na entrega " + Identificadores.pedido(entrega.pedido())));
 
         Input recebedor = Entradas.texto();
+        recebedor.setId("recebedor-entrega");
         Input observacao = Entradas.texto();
+        observacao.setId("observacao-falha");
         Select<MotivoDaFalha> motivo = new Select<>();
+        motivo.setId("motivo-falha");
         motivo.setItems(MotivoDaFalha.values());
         motivo.setItemLabelGenerator(MinhasEntregasRota::motivo);
         motivo.setValue(MotivoDaFalha.PROBLEMA_NO_TRANSPORTE);
@@ -244,7 +251,9 @@ public class MinhasEntregasRota extends Div {
 
         Div botoes = new Div();
         botoes.addClassName("acoes-form");
-        botoes.add(Acao.primario("Registrar entrega", () -> registrarEntrega(entrega, recebedor)),
+        var entregaButton = Acao.primario("Registrar entrega", () -> registrarEntrega(entrega, recebedor));
+        entregaButton.setId("btn-registrar-entrega");
+        botoes.add(entregaButton,
                 Acao.perigo("Registrar falha", () -> registrarFalha(entrega, motivo, observacao)));
         card.add(corpo, botoes);
         return card;

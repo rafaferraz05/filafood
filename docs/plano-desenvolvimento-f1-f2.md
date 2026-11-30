@@ -350,3 +350,7 @@ quando o pedido é cancelado durante o preparo. Sem isso, o P5 vira retrabalho.
    que mostrar.
 
 **Status F2 (2026-11-26):** P3, P4 e P5/D-34 entregues — entregadores, zonas, taxa, despacho, estados, falha/retentativa e Observer; 4 padrões com colaboração real (Iterator, Template Method, Strategy, Observer). Decorator segue adiado (sem ator) e a integração real com F3/F4 continua por contrato.
+
+**Fechamento F1/F2 (2026-11-30):** concorrência F1/F2 com `@Version` e testes de lock; fluxo de aplicação
+da F2; E2E Playwright com `scripts/e2e-f1f2.ps1`; checklist e rastreabilidade atualizados. As integrações
+F1↔F4/F2↔F3/F1↔F6 continuam por contrato, fora do escopo exclusivo de F1/F2.

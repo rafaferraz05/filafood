@@ -302,4 +302,28 @@ class EsquemaDoEstoqueIT {
             assertEquals("Pão remoção", ficha.itens().get(0).insumo().nome());
         }
     }
+
+    @Test
+    void lockOtimistaImpedeSobrescreverOMesmoInsumo() {
+        UUID id = UUID.randomUUID();
+        try (Session sessao = fabrica.openSession()) {
+            sessao.beginTransaction();
+            sessao.persist(new InsumoJpa(id, UUID.fromString(UNIDADE), "Insumo concorrente", "kg",
+                    new BigDecimal("5.000"), 3, "ATIVO"));
+            sessao.getTransaction().commit();
+        }
+
+        try (Session primeira = fabrica.openSession(); Session segunda = fabrica.openSession()) {
+            primeira.beginTransaction();
+            segunda.beginTransaction();
+            InsumoJpa daPrimeira = primeira.find(InsumoJpa.class, id);
+            InsumoJpa daSegunda = segunda.find(InsumoJpa.class, id);
+
+            daPrimeira.atualizarDados("Insumo concorrente A", "kg", new BigDecimal("6.000"), 3);
+            primeira.getTransaction().commit();
+
+            daSegunda.atualizarDados("Insumo concorrente B", "kg", new BigDecimal("7.000"), 3);
+            assertThrows(PersistenceException.class, () -> segunda.getTransaction().commit());
+        }
+    }
 }

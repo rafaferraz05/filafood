@@ -148,7 +148,7 @@ public class FichaTecnicaRota extends Div {
                     new Span(texto(item.porcao()) + " " + item.unidadeDeMedida()),
                     new Span(texto(item.saldo()) + " " + item.unidadeDeMedida()),
                     new Span(String.valueOf(item.porcoesCobertas())),
-                    Acao.link("Remover", () -> removerItem(ficha.produtoId(), item.insumoId())));
+                    botaoRemover(ficha, item));
         }
         card.add(tabela);
 
@@ -201,6 +201,12 @@ public class FichaTecnicaRota extends Div {
 
         card.add(corpo);
         return card;
+    }
+
+    private Component botaoRemover(FichaDetalhe ficha, ItemDaFichaResumo item) {
+        var botao = Acao.link("Remover", () -> removerItem(ficha.produtoId(), item.insumoId()));
+        botao.setId("remover-" + item.insumoId());
+        return botao;
     }
 
     private void selecionar(String produtoId) {

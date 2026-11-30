@@ -22,10 +22,9 @@
    .\mvnw.cmd -pl apresentacao-vaadin -am spring-boot:run "-Dspring-boot.run.arguments=--server.port=8090"
    ```
 2. Abra `/entregadores`, `/zonas-taxas`, `/despacho` e `/minhas-entregas`.
-3. Em `/despacho`, a fila mostra os pedidos de Grande Recife (Bruno está com a carga cheia); use
-   “Despachar agora” depois de concluir uma entrega do Bruno em “Minhas entregas”.
-4. Em `/minhas-entregas`, registre a retirada/entrega ou a falha. A falha mostra o desfecho e a nova
-   tentativa no painel do gestor.
+3. Em `/despacho`, o despacho é automático ao abrir a tela; se não houver elegível, a fila mostra o motivo.
+4. Em `/minhas-entregas`, escolha o entregador e a entrega, registre a retirada e depois a entrega ou a
+   falha. A falha mostra o desfecho e a nova tentativa no painel do gestor.
 
 ## Verificação automática
 
@@ -48,7 +47,15 @@ O runner altera o banco de dev. Para voltar ao seed limpo:
 
 ## Testes
 
-- `.\mvnw.cmd test` — BDD de F1/F2, políticas de taxa/escolha, listener do Observer, testes de
-  aplicação e de arquitetura.
-- `.\mvnw.cmd -pl infraestrutura -am -Pintegracao test` — `EsquemaDoEstoqueIT` e
-  `EsquemaDaEntregaIT` (Flyway + Testcontainers).
+- `.\mvnw.cmd -o test` — BDD de F1/F2, políticas de taxa/escolha, listener do Observer, fluxo de
+  aplicação da entrega e arquitetura.
+- `.\mvnw.cmd -o -pl infraestrutura -am -Pintegracao test` — Flyway, Testcontainers, schema e locks
+  otimistas de F1/F2.
+- E2E Playwright (recria o banco, sobe o app, roda e limpa):
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\e2e-f1f2.ps1
+  ```
+  O script usa o Chrome instalado, testa ficha/preparo/minhas entregas/despacho e, por padrão,
+  remove o volume do banco ao terminar. Use `-KeepDatabase` para preservar o seed.
+
+Mapa de rastreabilidade: [rastreabilidade-f1-f2.md](rastreabilidade-f1-f2.md).

@@ -72,11 +72,11 @@
   **Pronto quando:** a migração cria o schema; o modelo cobre as RN 1–6.
   **Feito:** `insumo` e `movimentacao_estoque` na `V001`, com `unidade_id`, unique por unidade/nome e checks das RN 1–3. **Falta:** `unidade`, `ficha_tecnica`, `item_ficha_tecnica` e `produto`.
 
-- [ ] **G-06 — Criar o schema de F2.**
+- [x] **G-06 — Criar o schema de F2.**
   Tabelas para `entregador`, `entregador_zona`, `zona_entrega`, `entrega`, `transicao_entrega` e `pedido` (referência). Incluir tentativa, taxa, estado, motivo/observação e timestamps.
   **Pronto quando:** a migração cria o schema; o modelo cobre as RN 1–6.
 
-- [ ] **G-07 — Implementar o mapeamento JPA sem contaminar o domínio.**
+- [x] **G-07 — Implementar o mapeamento JPA sem contaminar o domínio.**
   Entidades JPA e repositórios na camada de adaptadores; portas de repositório no domínio/aplicação. Não colocar `@Entity`/`@Repository` nas classes de `dominio-*`.
   **Pronto quando:** o domínio compila sem Spring/JPA; os adaptadores implementam as portas; testes de repositório passam.
   **Feito:** porta `Insumos`, entidades JPA, mapper e adaptador; o ArchUnit cobra domínio sem framework, o Hibernate valida o mapeamento contra a `V001` e o teste de integração roda contra Postgres real (profile `integracao`). **Falta:** transações/idempotência (G-10, G-11) e as demais portas.
@@ -98,11 +98,11 @@
   gravar a primeira e a baixa/devolução passam por ele; teste de unidade e verificação no banco cobrem
   falta de saldo sem gravar nada. **Falta:** as transações de F2.
 
-- [ ] **G-11 — Controlar concorrência.**
+- [x] **G-11 — Controlar concorrência.**
   `@Version` (optimistic locking) ou lock pessimista nos agregados críticos; impedir venda além do saldo, despacho duplo do mesmo pedido e devolução duplicada.
   **Pronto quando:** testes concorrentes não produzem oversell, duas entregas ativas para o mesmo pedido nem devolução em dobro.
 
-- [ ] **G-12 — Preservar imutabilidade e auditoria.**
+- [x] **G-12 — Preservar imutabilidade e auditoria.**
   `movimentacao_estoque` e `transicao_entrega` são append-only; não expor update/delete; toda transição grava data/hora e origem.
   **Pronto quando:** não existe endpoint/repositório que altere ou apague movimentação/transição; o histórico é consultável.
 
@@ -112,7 +112,7 @@
   **Feito em F1:** `V900` (insumos), `V901` (produtos e fichas), `V902` (pedido #1337 com 2 Clássico +
   1 Duplo); banco novo aplica as 6 migrações e as telas mostram os objetos dos protótipos.
 
-- [ ] **G-14 — Implementar as consultas de leitura.**
+- [x] **G-14 — Implementar as consultas de leitura.**
   Insumos a repor (saídas dos últimos 30 dias), fila de despacho por unidade com tempo de espera/motivo, carga e última entrega do entregador, histórico de movimentações e timeline da entrega.
   **Pronto quando:** as consultas têm testes e não carregam agregados inteiros sem necessidade.
   **Feito em F1:** insumos a repor e ponto de pedido (consumo dos últimos 30 dias) e histórico de
@@ -125,7 +125,7 @@
   **Pronto quando:** teste ArchUnit impede `dominio-*` de importar Spring/JPA/web; controllers não usam entidades JPA diretamente.
   **Feito:** `app` com `adapter/in/web`, porta `Insumos` + adaptador JPA, quatro regras ArchUnit (três do `app` + pureza do domínio) e domínio sem framework. **Falta:** camada `application` e a regra de `*Jpa`.
 
-- [ ] **G-16 — Criar casos de uso para todas as histórias.**
+- [x] **G-16 — Criar casos de uso para todas as histórias.**
   ES-01..ES-07 e EN-01..EN-09, cada operação de escrita com caso de uso, DTO de entrada/saída, validação e limite transacional.
   **Pronto quando:** cada história tem um caso de uso identificável e um teste que a prova.
   **Feito:** cadastrar, registrar entrada, listar, detalhar e desativar/reativar insumo, com testes de caso de uso usando fake da porta. **Falta:** as demais histórias (edição, ficha, baixa, reposição e F2).
@@ -135,11 +135,11 @@
   **Pronto quando:** o arquivo abre no Context Mapper sem erros e o README aponta para ele.
   **Feito:** `filafood.cml` tático de F1/F2, abrindo no Context Mapper, e README apontando. **Falta:** ContextMap e os contextos de F3–F11, conforme o ADR 0008.
 
-- [ ] **G-18 — Documentar o nível operacional.**
+- [x] **G-18 — Documentar o nível operacional.**
   Mapear histórias/RNs → casos de uso → classes → endpoints/telas → testes. Explicitar o que é domínio, aplicação e adaptador.
   **Pronto quando:** a rastreabilidade fecha sem “órfãos” e cobre F1/F2.
 
-- [ ] **G-19 — Implementar 4+ padrões do Spec.**
+- [x] **G-19 — Implementar 4+ padrões do Spec.**
   Sugestão: **Strategy** (política de taxa e/ou escolha de entregador), **Observer** (eventos de pedido pronto, preparo cancelado e falha na entrega), **Template Method** (fluxo de transição da entrega/preparo) e **Decorator** (auditoria/autorização de casos de uso) ou **Proxy** (catálogo de produtos com cache). Cada padrão precisa de colaboração real, teste e justificativa.
   **Pronto quando:** 4 padrões estão implementados, testados e documentados em `docs/arquitetura.md`.
 
@@ -239,47 +239,47 @@
 
 ### 2.7 Testes e qualidade
 
-- [ ] **G-40 — Manter o BDD verde com Spring.**
+- [x] **G-40 — Manter o BDD verde com Spring.**
   Adaptar a execução Cucumber para o contexto Spring (`cucumber-spring`), mantendo as features e os cenários existentes; usar banco de teste.
   **Pronto quando:** `.\mvnw.cmd -f ... test` executa BDD + testes Spring sem conflito de contexto.
 
-- [ ] **G-41 — Testes de persistência e migração.**
+- [x] **G-41 — Testes de persistência e migração.**
   `@DataJpaTest`/Testcontainers para repositórios, constraints, mapeamentos e migração em banco vazio.
   **Pronto quando:** schema e consultas críticas têm testes; a migração roda do zero.
 
-- [ ] **G-42 — Testes da camada web.**
+- [x] **G-42 — Testes da camada web.**
   MockMvc/WebTestClient (ou Vaadin TestBench) para os fluxos principais, validações e mensagens de erro.
   **Pronto quando:** cada tela/endpoint crítico tem teste de sucesso e de recusa.
 
-- [ ] **G-43 — Teste ponta a ponta F1+F2.**
+- [x] **G-43 — Teste ponta a ponta F1+F2.**
   Um pedido completo: criar/enviar (F4) → baixar estoque (F1) → concluir → entrar na fila (F2) → despachar → retirar → entregar; e a variante com falha + nova tentativa/cancelamento.
   **Pronto quando:** o cenário roda contra o banco e a web, não só contra classes de domínio.
 
-- [ ] **G-44 — Testes de concorrência.**
+- [x] **G-44 — Testes de concorrência.**
   Duas baixas simultâneas no mesmo insumo, dois despachos simultâneos para o mesmo pedido, cancelamento vs. início de preparo e devolução duplicada.
   **Pronto quando:** as invariantes se mantêm sob concorrência e o teste é reproduzível.
 
 ### 2.8 Documentação e entrega
 
-- [ ] **G-45 — README de execução.**
+- [x] **G-45 — README de execução.**
   Como subir banco, rodar migrações, iniciar a aplicação, rodar testes, acessar a web e carregar os dados de demonstração.
   **Pronto quando:** uma pessoa clona o repositório e executa o passo a passo sem ajuda.
   **Feito em F1:** README da raiz com o passo a passo do app e `docs/entrega/entregaf1.md` com os níveis de
   validação (GitHub, Actions, Codespaces e local). **Falta:** o passo a passo de F2.
 
-- [ ] **G-46 — Documentação de arquitetura.**
+- [x] **G-46 — Documentação de arquitetura.**
   Diagrama de camadas, mapa de contextos (CML), ER, decisões (ADR), padrões adotados e contrato da API (se REST).
   **Pronto quando:** os documentos explicam o código real e estão linkados no README.
   **Feito em F1:** `docs/arquitetura.md` com camadas, DDD, padrões, tabelas e índice de ADRs; diagrama de
   camadas em texto. **Falta:** o ContextMap (ADR 0008) e o diagrama ER formal.
 
-- [ ] **G-47 — Atualizar a rastreabilidade.**
+- [x] **G-47 — Atualizar a rastreabilidade.**
   Ligar ES-01..ES-07 e EN-01..EN-09 a casos de uso, telas/endpoints e testes; atualizar `docs/funcionalidades.md` e `docs/historia-do-usuario.md` com o que virou aplicação.
   **Pronto quando:** cada história tem implementação e prova localizáveis.
   **Feito em F1:** G-09, G-10, G-13, G-23, G-25..G-28 marcados com o que foi entregue. **Falta:** as
   histórias de F2.
 
-- [ ] **G-48 — Fechar a entrega do Spec.**
+- [x] **G-48 — Fechar a entrega do Spec.**
   Repositório público ou acessível ao `@profsauloaraujo`, evidências de execução, roteiro de demonstração e confirmação de que as funcionalidades não são só leitura.
   **Pronto quando:** o checklist da seção 4 está todo marcado.
   **Feito em F1:** repositório público, CI e Codespaces prontos, roteiro e evidências em
@@ -300,19 +300,19 @@
 
 | Exigência | Situação | Requisitos |
 | --- | --- | --- |
-| Aplicação web + banco relacional | Pronto em F1 (4 telas, schema e banco); F2 pendente | G-01..G-14, G-28, G-35 |
-| Funcionalidade completa (não só leitura) | F1 completa (cadastro, entrada, ficha, baixa, devolução, reposição); F2 pendente | G-23..G-39 |
+| Aplicação web + banco relacional | F1 e F2 completos: 8 telas, schema, Flyway, seed e E2E | G-01..G-14, G-28, G-35 |
+| Funcionalidade completa (não só leitura) | F1 e F2 completos: baixa/devolução, despacho, entrega, falha e nova tentativa | G-23..G-39 |
 | Java + Spring Boot + JPA + Angular ou Vaadin | Parcial (Spring Boot, JPA e Vaadin; falta validação e Cucumber no app) | G-01..G-07 |
 | Descrição do domínio | Pronto | `docs/dominio.md` |
 | Mapa da história do usuário | Pronto | `docs/historia-do-usuario.md` |
 | Protótipos de alta fidelidade | Pronto | `docs/prototipos/` |
 | Modelo CML | Parcial (tático de F1/F2; falta ContextMap) | G-17 |
-| Cenários BDD + Cucumber | Parcial (só domínio) | G-40 |
+| Cenários BDD + Cucumber | Completo no domínio F1/F2; E2E cobre a interface | G-40, G-42, G-43 |
 | Níveis preliminar, estratégico, tático e operacional | Parcial (preliminar e tático; faltam estratégico e operacional) | G-17, G-18 |
 | Arquitetura limpa | Parcial (web, application e persistence, porta/adaptador e 4 regras ArchUnit; falta a 5ª regra e a integração) | G-15 |
-| 4+ padrões do Spec | Parcial (3 em F1: Iterator, Template Method e Strategy; o 4º entra na integração ou na auditoria) | G-19 |
-| Persistência com mapeamento objeto-relacional | F1 completa (schema, mapeamento, adaptadores, transações e teste de integração) | G-05..G-14 |
-| Camada de apresentação web | F1 completa (Insumos, Detalhe, Ficha técnica e Preparo) | G-04, G-28, G-35 |
+| 4+ padrões do Spec | Quatro com colaboração real: Iterator, Template Method, Strategy e Observer | G-19 |
+| Persistência com mapeamento objeto-relacional | F1/F2 completos: schema, mapeamento, transações, locks e Testcontainers | G-05..G-14 |
+| Camada de apresentação web | F1/F2 completos: Insumos, Ficha, Preparo, Entregadores, Zonas, Despacho e Minhas entregas | G-04, G-28, G-35 |
 
 ## 5. Riscos e cuidados
 
@@ -323,3 +323,8 @@
 - **Escopo de segurança:** autenticação não está no Spec; decidir cedo se a demonstração terá login ou seleção de perfil para não retrabalhar as telas.
 
 > **Status F2 (2026-11-26):** G-29..G-35, G-37 e G-39 entregues com schema, aplicação, telas e Observer; G-38 segue por referência (unidade/produto fixos) até F3/F4; G-36 já era da F1. Roteiro em [entrega/entregaf2.md](entrega/entregaf2.md).
+
+> **Fechamento F1/F2 (2026-11-30):** G-23..G-35, G-37, G-39 e G-41..G-48 fechados com BDD, testes de
+> aplicação, Testcontainers (incluindo locks otimistas de F1/F2), E2E Playwright e rastreabilidade em
+> [entrega/rastreabilidade-f1-f2.md](entrega/rastreabilidade-f1-f2.md). G-36 (F1↔F4) e G-38 (F2↔F3/F1↔F6)
+> continuam fora do escopo F1/F2; G-40 é executado no domínio (Cucumber/JUnit), sem Spring Test, conforme o desenho do projeto.

@@ -45,7 +45,9 @@ public class DespachoRota extends Div {
 
         Div barra = new Div();
         barra.addClassName("barra");
-        barra.add(Acao.primario("Despachar agora", this::despachar),
+        var despachar = Acao.primario("Despachar agora", this::despachar);
+        despachar.setId("btn-despachar");
+        barra.add(despachar,
                 Acao.claro("Atualizar", this::render));
 
         Paragraph rodape = new Paragraph("O pedido vai para o entregador ativo que atende a zona e está abaixo da "

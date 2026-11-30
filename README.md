@@ -356,7 +356,7 @@ de dev traz os insumos, as fichas e o pedido #1337 dos protótipos.
 
 A F2 está completa: cadastro de entregadores e zonas, taxa calculada pela zona e gravada no
 despacho, fila de despacho, escolha do entregador elegível de menor carga, estados da entrega e
-falha com nova tentativa/cancelamento. Os dados de demonstração vêm do seed `V904`.
+falha com nova tentativa/cancelamento. Os dados de demonstração vêm dos seeds `V905`/`V906`.
 
 | Tela | Rota |
 | --- | --- |
@@ -366,7 +366,14 @@ falha com nova tentativa/cancelamento. Os dados de demonstração vêm do seed `
 | Minhas entregas | `/minhas-entregas` |
 
 - Roteiro e verificação: [`docs/entrega/entregaf2.md`](docs/entrega/entregaf2.md).
+- Rastreabilidade: [`docs/entrega/rastreabilidade-f1-f2.md`](docs/entrega/rastreabilidade-f1-f2.md).
 - Padrões: Iterator, Template Method, Strategy e Observer (ADR 0010 e ADR 0013).
+
+Teste E2E de F1/F2 (recria o banco, sobe o app, roda Playwright e limpa):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\e2e-f1f2.ps1
+```
 
 As seções abaixo descrevem a Parte 1 do trabalho — o protótipo local de concorrência em Java puro.
 

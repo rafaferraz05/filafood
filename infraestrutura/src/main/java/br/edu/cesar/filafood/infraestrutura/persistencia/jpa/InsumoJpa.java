@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 /**
  * Entidade JPA do insumo. O domínio não é anotado; esta classe e o mapper são o adaptador
@@ -42,6 +43,10 @@ public class InsumoJpa {
 
     @Column(nullable = false, length = 20)
     private String estado;
+
+    @Version
+    @Column(nullable = false)
+    private long versao;
 
     @Column(name = "criado_em", insertable = false, updatable = false)
     private Instant criadoEm;
