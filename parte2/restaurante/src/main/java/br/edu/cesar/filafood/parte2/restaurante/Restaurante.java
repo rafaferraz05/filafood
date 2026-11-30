@@ -45,7 +45,7 @@ public final class Restaurante {
                 Topologia.declarar(canalTopologia, filas);
             }
 
-            var consumidor = new ConsumidorDePedidos(fonteDeDados);
+            var consumidor = new EsperaPeloPedido(new ConsumidorDePedidos(fonteDeDados));
             var falhaSimulada = new FalhaSimulada(
                     Integer.parseInt(ambiente("FALHAR_APOS_N", "0")));
 
@@ -65,7 +65,7 @@ public final class Restaurante {
         }
     }
 
-    private static void receber(Channel canal, ConsumidorDePedidos consumidor,
+    static void receber(Channel canal, EsperaPeloPedido consumidor,
             String fila, Delivery entrega, FalhaSimulada falhaSimulada) throws IOException {
         long tag = entrega.getEnvelope().getDeliveryTag();
         String id = entrega.getProperties().getMessageId();
@@ -77,6 +77,12 @@ public final class Restaurante {
         try {
             var mensagem = MensagemDoPedido.deBytes(entrega.getBody());
             resultado = consumidor.processar(mensagem);
+        } catch (InterruptedException erro) {
+            Thread.currentThread().interrupt();
+            // Interrupção não é falha do pedido: devolve a mesma mensagem sem incrementar tentativa.
+            canal.basicNack(tag, false, true);
+            System.err.printf("[restaurante] pedido=%s espera local interrompida; requeue%n", id);
+            return;
         } catch (IOException | SQLException | RuntimeException erro) {
             System.err.printf("[restaurante] pedido=%s falhou: %s%n", id, erro.getMessage());
             encaminharFalha(canal, fila, entrega);
@@ -84,7 +90,7 @@ public final class Restaurante {
         }
 
         if (resultado == ConsumidorDePedidos.Resultado.PEDIDO_NAO_VISIVEL) {
-            System.out.printf("[restaurante] pedido=%s ainda não visível no banco%n", id);
+            System.out.printf("[restaurante] pedido=%s ainda não visível após 5 tentativas locais; encaminhando ao retry/DLQ%n", id);
             encaminharFalha(canal, fila, entrega);
             return;
         }
