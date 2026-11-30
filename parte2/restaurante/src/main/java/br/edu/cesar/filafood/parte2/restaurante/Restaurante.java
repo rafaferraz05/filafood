@@ -20,6 +20,7 @@ public final class Restaurante {
     private Restaurante() {}
 
     public static void main(String[] args) throws Exception {
+        var atraso = new AtrasoPreparo(ambiente("ATRASO_PREPARO_MS", "0"));
         HikariConfig banco = new HikariConfig();
         banco.setJdbcUrl(ambiente("DB_URL", "jdbc:postgresql://localhost:5432/filafood"));
         banco.setUsername(ambiente("DB_USER", "filafood"));
@@ -55,7 +56,7 @@ public final class Restaurante {
                 canal.basicConsume(
                         fila,
                         false,
-                        (tag, entrega) -> receber(canal, consumidor, fila, entrega, falhaSimulada),
+                        (tag, entrega) -> receber(canal, consumidor, fila, entrega, falhaSimulada, atraso),
                         tag -> System.err.println("[restaurante] Consumo cancelado na fila " + fila)
                 );
                 System.out.println("[restaurante] Consumindo " + fila);
@@ -67,6 +68,11 @@ public final class Restaurante {
 
     static void receber(Channel canal, EsperaPeloPedido consumidor,
             String fila, Delivery entrega, FalhaSimulada falhaSimulada) throws IOException {
+        receber(canal, consumidor, fila, entrega, falhaSimulada, new AtrasoPreparo("0"));
+    }
+
+    static void receber(Channel canal, EsperaPeloPedido consumidor,
+            String fila, Delivery entrega, FalhaSimulada falhaSimulada, AtrasoPreparo atraso) throws IOException {
         long tag = entrega.getEnvelope().getDeliveryTag();
         String id = entrega.getProperties().getMessageId();
         boolean reentrega = entrega.getEnvelope().isRedeliver();
@@ -76,12 +82,13 @@ public final class Restaurante {
         ConsumidorDePedidos.Resultado resultado;
         try {
             var mensagem = MensagemDoPedido.deBytes(entrega.getBody());
+            atraso.aguardar(mensagem.id());
             resultado = consumidor.processar(mensagem);
         } catch (InterruptedException erro) {
             Thread.currentThread().interrupt();
             // Interrupção não é falha do pedido: devolve a mesma mensagem sem incrementar tentativa.
             canal.basicNack(tag, false, true);
-            System.err.printf("[restaurante] pedido=%s espera local interrompida; requeue%n", id);
+            System.err.printf("[restaurante] pedido=%s espera interrompida; requeue%n", id);
             return;
         } catch (SQLException | RuntimeException erro) {
             if (FalhaDeConexaoBanco.identificar(erro)) {

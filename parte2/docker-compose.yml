@@ -104,6 +104,7 @@ services:
     environment:
       <<: [*banco, *broker]
       FALHAR_APOS_N: "${FALHAR_APOS_N:-0}"
+      ATRASO_PREPARO_MS: "${ATRASO_PREPARO_MS:-0}"
     deploy:
       replicas: 2
     depends_on:
