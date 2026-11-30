@@ -55,6 +55,10 @@ novo), `400` pedido inválido, `422` região não atendida, `503` broker indispo
 gravado; o cliente tenta de novo). `GET /saude` responde `200` só quando banco e broker respondem; é o
 healthcheck da central no compose.
 
+Cancelar: `POST /pedidos/{id}/cancelar` com corpo `{"motivo":"..."}`. Responde `200` (cancelado, ou
+`"jaCancelado": true` se já estava), `404` pedido inexistente e `409` se o pedido já saiu de `ENVIADO`.
+Uma mensagem de pedido cancelado que ainda estava na fila é só confirmada pelo restaurante, sem baixa.
+
 Variáveis opcionais: `CENTRAL_PORTA_HOST` (padrão 8088; a 8080 costuma estar ocupada),
 `RABBITMQ_PAINEL_PORTA_HOST` (15672), `DB_PASSWORD`, `RABBITMQ_USUARIO`, `RABBITMQ_SENHA`,
 `REGIOES` (`centro,boaviagem`) e `FALHAR_APOS_N` (0 desliga; veja o teste de falha).
@@ -146,8 +150,8 @@ completo, com as alternativas descartadas e os testes, está em
 - O cliente recebe `202` com o pedido em `ENVIADO` e vê o desfecho depois, em `GET /pedidos/{id}`.
 - Evidências (Testcontainers, `./mvnw -f parte2/pom.xml test`): 50 pedidos simultâneos para saldo 10
   aprovam exatamente 10; 400 baixas em ordem inversa sem deadlock; 200 corridas de cancelar contra
-  preparar com um vencedor em cada. A API ainda não expõe cancelamento, então essa corrida é
-  demonstrada pelos testes, não pelo `POST`.
+  preparar com um vencedor em cada. Pela API, `POST /pedidos/{id}/cancelar` só cancela pedido em
+  `ENVIADO`; se o restaurante já iniciou o preparo, a resposta é `409`.
 
 ### Paralelismo e benchmark
 
@@ -261,7 +265,7 @@ Outras falhas cobertas pelo desenho:
 - Sem ordem garantida entre pedidos: com duas réplicas e o retry, um pedido posterior pode ser
   processado antes de um anterior.
 - O fechamento usa dados gerados em memória, não os pedidos do Postgres.
-- A API não tem cancelamento nem autenticação.
+- A API não tem autenticação.
 
 ### Uso de IA na Parte 2
 

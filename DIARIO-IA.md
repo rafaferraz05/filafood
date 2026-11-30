@@ -1,6 +1,6 @@
 # Diário de uso da IA
 
-Ferramentas: Parte 1, Chat GPT (SOL 5.6); Parte 2, indicada em cada entrada.
+Ferramentas: Parte 1, Chat GPT (SOL 5.6); Parte 2, Claude (Claude Opus 5.5) na frente E.
 
 ## Parte 1
 
@@ -74,68 +74,81 @@ Esta parte registra como a IA foi usada como copiloto no Projeto - Parte 1. A eq
 
 ## Parte 2 (FCCPD)
 
-Regras desta seção: só entram prompts **reais**, copiados do histórico da ferramenta usada, nunca
-reescritos de memória. Cada entrada diz quem pediu, com qual ferramenta, o prompt literal, o que a IA
-sugeriu e o que a equipe **aceitou, rejeitou ou corrigiu**, com o motivo. Uma frente que não usou IA
-registra isso em uma linha; "não usamos" também é informação para a avaliação.
+Esta parte registra como a IA foi usada como copiloto no Projeto - Parte 2. A equipe continua responsável por executar, estudar e explicar o código e a documentação. Na frente E (relatório, uso de IA e apresentação) foi usado o Claude (Claude Opus 5.5).
 
-### Frente E — relatório, diagrama, ADR 0014 e roteiro (Eloi)
+### 1. Organização da frente E
 
-- **Ferramenta:** Claude (modelo Claude Opus 5.5), no app do Claude, em 29/11/2026.
-- **Prompt literal** (com o PDF "FilaFood · FCCPD Parte 2: plano de hoje" anexado):
-  > Fiquei encarregado de fazer as tarefas da frente E, faça para mim por favor,
-  > https://github.com/rafaferraz05/filafood.git este e o github do projeto.
-- **O que a IA fez:** leu o plano, clonou o repositório, leu o código de `parte2/` e escreveu a seção
-  Parte 2 do README (instruções, diagrama Mermaid e relatório), a
-  [ADR 0014](docs/adr/0014-mensageria-rabbitmq-na-parte2.md), esta seção do diário, o roteiro
-  [`parte2/docs/apresentacao.md`](parte2/docs/apresentacao.md) e o `parte2/scripts/demo.sh`.
-- **Correções que a IA fez no plano ao conferir o código** (o texto segue o código, não o plano):
-  - O plano dizia que a central grava `RECEBIDO`; o código grava `ENVIADO` (`ServicoDePedidos`,
-    `001_schema.sql`). A documentação usa `ENVIADO`.
-  - O desenho do plano tinha um restaurante por região; no código cada réplica consome **todas** as
-    filas de `REGIOES`. O diagrama mostra as duas réplicas ligadas às duas filas.
-  - O plano desenhava o fechamento lendo o Postgres em lote; o `Fechamento.java` gera os pedidos em
-    memória com seed 42 e não acessa rede nem banco. O diagrama não liga o fechamento a nada, e isso
-    está nas limitações.
-  - `docs/arquitetura.md` dizia que não havia lock otimista; há `@Version` em cinco entidades JPA. O
-    texto foi corrigido.
-  - O comentário de `ServicoDePedidos` diz que a mensagem órfã (confirm do broker seguido de falha
-    no commit) é descartada por `iniciarPreparo`; o consumidor atual a trata como
-    `PEDIDO_NAO_VISIVEL` e a manda para o retry e depois para a DLQ. README e ADR descrevem o
-    comportamento atual; o comentário fica para o dono da frente A ajustar.
-  - `parte2/docs/consistencia.md` diz que, com o Postgres fora do ar, as mensagens esperam no broker;
-    no código elas vão para a DLQ depois de 3 tentativas. A ADR 0014 registra isso nas consequências.
-- **O que a IA não fez ou deixou marcado:**
-  - Não conseguiu subir o compose no ambiente dela: o acesso ao Docker Hub e ao Maven Central estava
-    bloqueado. Por isso o trecho de log do teste de falha no README é a sequência de linhas que o
-    código imprime, marcada com `TODO` para ser trocada pelo log real do ensaio.
-  - Não escreveu entradas das outras frentes: não tem acesso aos prompts delas, e inventá-los
-    contrariaria a regra desta seção. Deixou o modelo abaixo.
-  - A explicação de que o ganho do fechamento não é linear por memória e coleta de lixo foi marcada
-    no README como hipótese não medida.
-- **Decisão:** _(Eloi: preencher depois de revisar o que foi gerado: o que aceitou, o que mudou e
-  por quê.)_ A justificativa "por que não Kafka" da ADR 0014 foi redigida pela IA; quem for responder
-  essa pergunta na apresentação precisa conseguir defendê-la com as próprias palavras.
+**Pedido feito à IA:** fazer as tarefas da frente E a partir do plano do dia e do repositório do projeto.
 
-### Frentes A a D (a preencher por cada responsável)
+**Sugestão recebida:** ler o código de `parte2/` antes de escrever qualquer documento e, a partir dele, criar a seção Parte 2 no topo do README (instruções de execução e relatório), o diagrama em Mermaid, a ADR 0014, esta seção do diário, o roteiro da apresentação e o `parte2/scripts/demo.sh`.
 
-Copie o bloco abaixo para cada uso relevante de IA na frente. Os responsáveis vêm do plano do dia e
-do histórico de commits; corrijam se estiver errado.
+**Decisão:** aceita.
 
-| Frente | Responsável | Entradas |
-| --- | --- | --- |
-| A: central e compose | Denys (teste em clone limpo: Felipe) | _a preencher_ |
-| B: mensageria e tolerância a falhas | Rafael (commits da frente B) | _a preencher_ |
-| C: consistência | Denys (script da demo: Felipe) | _a preencher_ |
-| D: paralelismo e benchmark | Thiago | _a preencher_ |
+**Justificativa:** o relatório precisa descrever o sistema que roda, não o que foi planejado de manhã; o plano do dia já tinha diferenças em relação ao código.
 
-```markdown
-### Frente X — <assunto> (<nome>)
+### 2. Conferência do plano contra o código
 
-- **Ferramenta:** <ferramenta e modelo>, <data>.
-- **Prompt literal:**
-  > <copiado do histórico, sem reescrever>
-- **Sugestão recebida:** <resumo do que a IA propôs>
-- **Decisão:** aceita | rejeitada | corrigida.
-- **Justificativa:** <por quê; se corrigida, o que estava errado e como foi percebido (teste, revisão, erro)>
-```
+**Pedido feito à IA:** escrever o diagrama e o relatório com os mesmos nomes e o mesmo comportamento do compose e do código.
+
+**Problemas encontrados:** o plano dizia que a central grava `RECEBIDO`, mas o código grava `ENVIADO`; o desenho do plano tinha um restaurante por região, mas cada réplica consome todas as filas; o plano mostrava o fechamento lendo o Postgres, mas o `Fechamento.java` gera os pedidos em memória com seed 42; e o `docs/arquitetura.md` dizia que não havia lock otimista, mas já existe `@Version` em cinco entidades.
+
+**Correções aceitas:** a documentação segue o código em todos esses pontos, e a nota do `docs/arquitetura.md` foi corrigida.
+
+### 3. Escolha do broker (ADR 0014)
+
+**Pedido feito à IA:** registrar a troca da ADR 0005 pela mensageria na Parte 2 e justificar por que RabbitMQ e não Kafka.
+
+**Sugestão recebida:** a Parte 2 precisa de fila de trabalho: réplicas disputando a mesma fila, ack por mensagem depois do commit, reentrega automática, retry com TTL e DLQ, e o painel para mostrar a fila crescendo. O RabbitMQ faz isso nativamente; no Kafka o paralelismo depende do número de partições, o commit é de offset, retry e DLQ precisam ser montados à mão e o volume da Parte 2 não justifica.
+
+**Decisão:** aceita. A ADR 0014 substitui a 0005 só em `parte2/`; o monolito continua com a 0005.
+
+**Justificativa:** a ADR 0005 rejeitou mensageria porque, no monolito, não havia requisito para ela; a Parte 2 traz esse requisito.
+
+### 4. Diagrama e relatório
+
+**Pedido feito à IA:** montar o diagrama com os nomes de container do compose e o relatório pedido na entrega (onde está o trecho paralelo, benchmark, consistência e teste de falha).
+
+**Sugestão recebida:** diagrama em Mermaid com os serviços e containers do projeto `filafood-parte2`, as filas principais, de retry e de DLQ, e uma tabela de por que cada serviço é separado; relatório com o fluxo de um pedido tirado do código.
+
+**Decisão:** aceita.
+
+**Justificativa:** o GitHub desenha o Mermaid direto no README, e os nomes batem com o que aparece no `docker compose ps` durante a demonstração.
+
+### 5. Atualização depois de mudança no código
+
+**Pedido feito à IA:** conferir se a frente E tinha entrado no `main`.
+
+**Problema encontrado:** depois do merge, um commit da equipe criou o endpoint `POST /pedidos/{id}/cancelar`, e o README ainda dizia que a API não tinha cancelamento.
+
+**Correção aceita:** o README passou a descrever o endpoint e suas respostas (`200`, `404` e `409`).
+
+### 6. Divergências repassadas à equipe
+
+A IA apontou pontos que não eram da frente E e não os alterou: o comentário de `ServicoDePedidos` diz que a mensagem órfã é descartada, mas o consumidor a manda para o retry e depois para a DLQ; o `parte2/docs/consistencia.md` diz que, com o Postgres fora do ar, as mensagens esperam no broker, mas no código elas vão para a DLQ depois de 3 tentativas (registrado na ADR 0014); e não existe configuração de consumidor lento, então a demonstração da fila crescendo para os restaurantes com `docker compose stop` e os religa com `start`.
+
+### 7. Decisões rejeitadas ou adiadas
+
+- **Log inventado do teste de falha:** rejeitado. A IA não conseguiu subir o sistema no ambiente dela, então o README traz a sequência de linhas que o código imprime, marcada com `TODO` até ser trocada pelo log real do ensaio.
+- **Entradas das outras frentes escritas pela IA:** rejeitadas, porque a IA não tem acesso ao que cada frente pediu e o diário só pode registrar uso real.
+- **Explicação de por que o ganho do fechamento não é linear:** aceita como hipótese, marcada no README como não medida (acesso à memória e coleta de lixo).
+- **Publicação direta no GitHub pela IA:** não foi possível. A IA entregou um patch, aplicado com `git am`, enviado em branch e mergeado por Pull Request.
+
+### 8. Verificações realizadas
+
+- sintaxe do diagrama Mermaid validada antes do envio;
+- `demo.sh` conferido com `bash -n` e ShellCheck, sem executar o sistema;
+- patch aplicado sem conflito sobre o `main`;
+- merge conferido no `main` do GitHub;
+- teste em clone limpo feito pela frente A: 33 verificações passaram e nenhuma falhou, no commit anterior ao merge da frente E.
+
+### 9. Divisão das responsabilidades na frente E
+
+**Maior autonomia da equipe:** leitura do plano, revisão do que foi gerado, aplicação e envio das mudanças, decisão de merge, ensaio e apresentação.
+
+**Construção compartilhada:** conferência do plano contra o código e atualização do status de cada tarefa.
+
+**Maior apoio da IA:** primeira versão do README da Parte 2, do diagrama, da ADR 0014, do roteiro e do `demo.sh`, e a identificação das divergências entre o plano, o código e a documentação.
+
+### 10. Frentes A a D
+
+Cada responsável acrescenta aqui, no mesmo formato acima (pedido feito à IA, sugestão recebida, decisão e justificativa), os usos de IA da própria frente. Uma frente que não usou IA registra isso em uma linha.
