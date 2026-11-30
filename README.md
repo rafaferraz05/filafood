@@ -170,30 +170,35 @@ insumo em 2 milhões de pedidos (1 a 3 itens cada) gerados com `Random(42)`.
 físicos, 8 lógicos), cerca de 8 GB de RAM, Windows, JDK 21, heap máximo de 2 GB. Detalhes, CSV e
 gráfico em [`docs/benchmarks/`](docs/benchmarks/README.md).
 
-| Configuração | Tempo médio | Speedup sobre o sequencial |
-| --- | ---: | ---: |
-| Sequencial | 442,55 ms | 1,00x |
-| ForkJoinPool, 1 thread | 351,08 ms | 1,26x |
-| 2 threads | 219,47 ms | 2,02x |
-| 4 threads | 177,61 ms | 2,49x |
-| 8 threads | 129,72 ms | 3,41x |
-| 16 threads | 132,03 ms | 3,35x |
+| Configuração | Tempo médio | Speedup sobre o sequencial | Speedup sobre 1 thread | Eficiência |
+| --- | ---: | ---: | ---: | ---: |
+| Sequencial | 442,55 ms | 1,00x | 0,79x | — |
+| ForkJoinPool, 1 thread | 351,08 ms | 1,26x | 1,00x | 100% |
+| 2 threads | 219,47 ms | 2,02x | 1,60x | 80% |
+| 4 threads | 177,61 ms | 2,49x | 1,98x | 49% |
+| 8 threads | 129,72 ms | 3,41x | 2,71x | 34% |
+| 16 threads | 132,03 ms | 3,35x | 2,66x | 17% |
 
 ![Benchmark do fechamento](docs/benchmarks/fechamento.png)
 
-**Interpretação:**
+**Interpretação** (análise completa em [`docs/benchmarks/README.md`](docs/benchmarks/README.md)):
 
 - **Por que ganha:** cada pedido é independente e o acumulador é local a cada subtarefa, então o
-  trabalho se divide sem contenção; o único passo serial é somar alguns mapas pequenos no fim.
+  trabalho se divide sem lock nem contenção; o único passo serial é somar os mapas das subtarefas
+  no fim, e cada um tem só uma chave por ingrediente.
 - **Onde parou de crescer:** em 8 threads, que é o número de processadores lógicos da máquina. Com 16
-  há mais threads do que núcleos para executá-las, e o custo de escalonamento come o ganho (3,35x).
+  há o dobro de threads para os mesmos processadores, e o custo de escalonamento come o ganho
+  (2,66x contra 2,71x, medido sobre 1 thread).
 - **Por que não é linear:** de 4 para 8 threads os núcleos extras são hyper-threading, que divide o
-  mesmo núcleo físico. Além disso, o laço lê 2 milhões de objetos espalhados na memória e o `merge`
-  cria um `Long` novo a cada soma, então parte do tempo vai para memória e coleta de lixo, que não
-  escalam com threads. Esta segunda explicação é a hipótese mais provável; não foi medida com profiler.
-- **Ressalva:** o ForkJoinPool com 1 thread foi mais rápido que o laço sequencial (1,26x), o que
-  indica diferença de implementação ou de otimização da JIT entre os dois caminhos. Medido contra a
-  versão de 1 thread, o ganho em 8 threads é de 2,71x.
+  mesmo núcleo físico (o tempo cai só 1,37x). Mesmo até 4 threads a eficiência é de 49%: pela lei
+  de Amdahl, equivale a cerca de 30% do tempo se comportando como serial. As causas prováveis, não
+  medidas com profiler: o laço lê 2 milhões de objetos espalhados na memória (largura de banda
+  compartilhada), o `merge` cria um `Long` novo a cada soma (pressão no coletor de lixo) e o turbo
+  do notebook é menor com todos os núcleos ativos.
+- **Qual speedup vale:** o ForkJoinPool com 1 thread foi 1,26x mais rápido que o laço sequencial
+  sem nenhum paralelismo; são caminhos de código diferentes, otimizados de forma diferente pela JIT
+  (numa máquina de 2 núcleos a mesma comparação deu 0,97x). Por isso o ganho atribuído ao
+  paralelismo é o medido contra 1 thread: **2,71x com 8 threads**.
 
 **Benchmark dos consumidores (frente D, pendente):** `scripts/benchmark.sh` com 1, 2 e 4
 restaurantes (`docker compose up -d --scale restaurante=N`), 2.000 pedidos, 3 a 5 repetições,
@@ -235,19 +240,37 @@ em `mensagem_processada`, responde `DUPLICADO` e dá ack. A falha acontece uma v
 (um arquivo marcador em `/tmp` impede que ela se repita depois do restart). O saldo de `Pao` cai
 exatamente 6.
 
-Sequência de linhas que o código imprime (o pedido `falha-3` é um exemplo; o id real depende de
-qual réplica recebeu cada mensagem):
+Para rodar o teste e gravar a evidência (relatório em
+[`parte2/docs/teste-de-falha.md`](parte2/docs/teste-de-falha.md) e o trecho abaixo, atualizado
+pelo próprio script):
 
-```text
-[restaurante] pedido=falha-3 redelivered=false
-[restaurante] pedido=falha-3 commit concluído; falha antes do ACK
-[restaurante] Consumindo pedidos.centro                  (container reiniciado)
-[restaurante] pedido=falha-3 redelivered=true
-[restaurante] pedido=falha-3 resultado=DUPLICADO ACK enviado
+```bash
+bash parte2/scripts/teste-de-falha.sh
 ```
 
-<!-- TODO (equipe): substituir o bloco acima por um trecho real de `docker compose logs restaurante`
-     do ensaio, com os prefixos dos containers (filafood-parte2-restaurante-1 | ...). -->
+Trecho real de `docker compose logs --timestamps restaurante`, ordenado pelo horário, com os
+pedidos que estavam sendo processados quando cada réplica caiu e os reinícios dos containers:
+
+<!-- teste-de-falha:inicio (gerado por parte2/scripts/teste-de-falha.sh; não edite à mão) -->
+```text
+restaurante-1  | 2026-11-30T01:47:22.605195440Z [restaurante] Consumindo pedidos.centro
+restaurante-2  | 2026-11-30T01:47:22.746332649Z [restaurante] Consumindo pedidos.centro
+restaurante-1  | 2026-11-30T01:47:23.957241240Z [restaurante] pedido=falha-224650-5 redelivered=false
+restaurante-1  | 2026-11-30T01:47:23.958506565Z [restaurante] pedido=falha-224650-5 ainda não visível; tentativaLocal=1/5 esperaMs=50
+restaurante-1  | 2026-11-30T01:47:24.013242933Z [restaurante] pedido=falha-224650-5 commit concluído; falha antes do ACK
+restaurante-2  | 2026-11-30T01:47:24.058662025Z [restaurante] pedido=falha-224650-6 redelivered=false
+restaurante-2  | 2026-11-30T01:47:24.062699376Z [restaurante] pedido=falha-224650-6 commit concluído; falha antes do ACK
+restaurante-1  | 2026-11-30T01:47:25.173316679Z [restaurante] Consumindo pedidos.centro
+restaurante-1  | 2026-11-30T01:47:25.177042109Z [restaurante] pedido=falha-224650-5 redelivered=true
+restaurante-2  | 2026-11-30T01:47:25.278499690Z [restaurante] Consumindo pedidos.centro
+restaurante-2  | 2026-11-30T01:47:25.281407475Z [restaurante] pedido=falha-224650-6 redelivered=true
+restaurante-1  | 2026-11-30T01:47:25.358776204Z [restaurante] pedido=falha-224650-5 resultado=DUPLICADO ACK enviado
+restaurante-2  | 2026-11-30T01:47:25.437450196Z [restaurante] pedido=falha-224650-6 resultado=DUPLICADO ACK enviado
+
+filafood-parte2-restaurante-1 RestartCount=1
+filafood-parte2-restaurante-2 RestartCount=1
+```
+<!-- teste-de-falha:fim -->
 
 Outras falhas cobertas pelo desenho:
 
@@ -255,7 +278,7 @@ Outras falhas cobertas pelo desenho:
 | --- | --- |
 | Restaurante fora do ar | A central continua respondendo `202`; as mensagens acumulam na fila (visível no painel) e são consumidas quando ele volta. |
 | Broker fora do ar | A central responde `503` e não grava o pedido; o cliente reenvia. Os dois serviços reconectam sozinhos (`AutomaticRecovery`). |
-| Postgres fora do ar | Os restaurantes não conseguem processar; a mensagem vai para o retry e, após 3 tentativas, para a DLQ, sem perda. Para indisponibilidades longas, a DLQ precisa ser reprocessada manualmente. |
+| Postgres fora do ar | Os restaurantes não conseguem processar. Erro de conexão com o banco não conta como tentativa: a mensagem volta para a fila (`basicNack` com requeue, a cada 250 ms) e não vai para a DLQ, sem perda; é processada quando o banco volta ([`parte2/docs/requeue-banco.md`](parte2/docs/requeue-banco.md)). |
 | Broker confirma e o commit da central falha | Sobra uma mensagem de pedido inexistente: o restaurante não o encontra no banco, ela passa pelo retry e termina na DLQ. Fechar essa janela exigiria outbox transacional (fora do escopo, ver ADR 0014). |
 
 ### Limitações
