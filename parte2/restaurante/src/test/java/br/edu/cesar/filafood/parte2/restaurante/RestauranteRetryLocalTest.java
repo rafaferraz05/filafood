@@ -54,4 +54,36 @@ class RestauranteRetryLocalTest {
             assertTrue(Thread.currentThread().isInterrupted());assertEquals(List.of("nack-requeue"),eventos);assertNull(publicadas);
         } finally {Thread.interrupted();}
     }
+
+    @Test void bancoForaNaoGastaTentativasMesmoAposVariasReentregas() throws Exception {
+        var original = entrega();
+        var espera = new EsperaPeloPedido(m -> {throw new java.sql.SQLException("conexao perdida", "08006");}, ms -> fail("Nao deve usar retry local"));
+        for (int i=0; i<4; i++) Restaurante.receber(canal, espera, "pedidos.centro", original, new FalhaSimulada(0));
+        assertEquals(Collections.nCopies(4, "nack-requeue"), eventos);
+        assertNull(publicadas);
+        assertEquals(1, original.getProperties().getHeaders().get("tentativa"));
+        var recuperado = new EsperaPeloPedido(m -> CONCLUIDO, ms -> fail());
+        Restaurante.receber(canal, recuperado, "pedidos.centro", original, new FalhaSimulada(0));
+        assertEquals("ack", eventos.get(4));
+    }
+    @Test void timeoutDoPoolSemSqlStateFazRequeue() throws Exception {
+        var espera = new EsperaPeloPedido(m -> {throw new java.sql.SQLTransientConnectionException("pool indisponivel");}, ms -> fail());
+        Restaurante.receber(canal, espera, "pedidos.centro", entrega(), new FalhaSimulada(0));
+        assertEquals(List.of("nack-requeue"), eventos); assertNull(publicadas);
+    }
+    @Test void erroSqlDeDadosContinuaNoRetry() throws Exception {
+        var espera = new EsperaPeloPedido(m -> {throw new java.sql.SQLException("restricao", "23505");}, ms -> fail());
+        Restaurante.receber(canal, espera, "pedidos.centro", entrega(), new FalhaSimulada(0));
+        assertEquals(List.of("publicar", "confirm", "ack"), eventos);
+        assertEquals(2, publicadas.getHeaders().get("tentativa"));
+    }
+    @Test void interrupcaoDaPausaDoBancoAindaDevolveMensagem() throws Exception {
+        var espera = new EsperaPeloPedido(m -> {throw new java.sql.SQLException("offline", "08001");}, ms -> fail());
+        Thread.currentThread().interrupt();
+        try {
+            Restaurante.receber(canal, espera, "pedidos.centro", entrega(), new FalhaSimulada(0));
+            assertTrue(Thread.currentThread().isInterrupted());
+            assertEquals(List.of("nack-requeue"), eventos);
+        } finally {Thread.interrupted();}
+    }
 }

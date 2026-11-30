@@ -83,7 +83,16 @@ public final class Restaurante {
             canal.basicNack(tag, false, true);
             System.err.printf("[restaurante] pedido=%s espera local interrompida; requeue%n", id);
             return;
-        } catch (IOException | SQLException | RuntimeException erro) {
+        } catch (SQLException | RuntimeException erro) {
+            if (FalhaDeConexaoBanco.identificar(erro)) {
+                System.err.printf("[restaurante] pedido=%s banco indisponivel; requeue sem incrementar tentativa%n", id);
+                recolocarNaFila(canal, tag);
+                return;
+            }
+            System.err.printf("[restaurante] pedido=%s falhou: %s%n", id, erro.getMessage());
+            encaminharFalha(canal, fila, entrega);
+            return;
+        } catch (IOException erro) {
             System.err.printf("[restaurante] pedido=%s falhou: %s%n", id, erro.getMessage());
             encaminharFalha(canal, fila, entrega);
             return;
@@ -123,7 +132,7 @@ public final class Restaurante {
             Thread.sleep(250);
         } catch (InterruptedException erro) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrompido ao aguardar reentrega.", erro);
+            // Mesmo interrompido, devolve a entrega antes de sair do callback.
         }
         canal.basicNack(tag, false, true);
     }
