@@ -45,7 +45,10 @@ Regras de uso:
   commit** da transação que baixa o estoque e muda o estado do pedido.
 - **Retry e DLQ (`ReencaminhadorDePedidos`):** em erro, a mensagem é republicada com confirm na fila
   `.retry` com o cabeçalho `tentativa` incrementado, e a original recebe ack. Na 3ª falha o destino é a
-  `.dlq`.
+  `.dlq`. Duas exceções: erro de **conexão com o banco** não conta como tentativa (a mensagem volta
+  para a mesma fila com `basicNack` e requeue, a cada 250 ms, e nunca vai para a DLQ por isso), e
+  pedido ainda não visível no banco é reconsultado localmente até 5 vezes, a cada 50 ms, antes de ir
+  para o retry.
 - **Idempotência (`ConsumidorDePedidos`):** a garantia de entrega é **at-least-once**. O consumidor
   registra o `pedido_id` em `mensagem_processada` na mesma transação da baixa; uma reentrega encontra
   o registro, vira `DUPLICADO` e só recebe ack. O efeito no banco acontece uma única vez.
@@ -102,9 +105,9 @@ pedidos por segundo.
   mensagem de pedido que não existe no banco. O restaurante não encontra o pedido
   (`PEDIDO_NAO_VISIVEL`), a mensagem passa pelo retry e termina na DLQ. O inverso, pedido gravado
   sem mensagem, não acontece.
-- **Banco fora do ar por mais tempo que o retry:** as mensagens vão para a DLQ depois de 3
-  tentativas e precisam ser reprocessadas manualmente (republicar da `.dlq` na fila principal,
-  por exemplo com o plugin shovel do RabbitMQ ou um script). Não há perda, mas também não há reprocessamento automático.
+- **Banco fora do ar:** as mensagens voltam para a fila sem contar tentativa e são processadas
+  quando o banco volta (`parte2/docs/requeue-banco.md`). Não há perda nem reprocessamento manual;
+  o custo é o restaurante ficar reentregando a cada 250 ms enquanto o banco estiver fora.
 - Broker e banco são instâncias únicas; a tolerância a falhas demonstrada é a dos consumidores.
 - Mais um serviço para subir, monitorar e explicar. O healthcheck do compose
   (`check_port_connectivity`) e o `depends_on: service_healthy` evitam que a central ou o restaurante

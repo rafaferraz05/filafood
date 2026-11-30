@@ -149,6 +149,14 @@ A IA apontou pontos que não eram da frente E e não os alterou: o comentário d
 
 **Maior apoio da IA:** primeira versão do README da Parte 2, do diagrama, da ADR 0014, do roteiro e do `demo.sh`, e a identificação das divergências entre o plano, o código e a documentação.
 
-### 10. Frentes A a D
+### 10. Atualização depois das mudanças da equipe
+
+**Pedido feito à IA:** conferir os novos commits do repositório.
+
+**Problemas encontrados:** a equipe mudou o comportamento descrito no item 6. Erro de conexão com o banco passou a devolver a mensagem à fila sem contar tentativa, em vez de levá-la à DLQ; o restaurante passou a reconsultar o pedido ainda não visível até 5 vezes antes do retry; e foi criada a variável `ATRASO_PREPARO_MS` para simular consumidor lento. O log real do teste de falha também entrou no README, gerado pelo `parte2/scripts/teste-de-falha.sh`.
+
+**Correções aceitas:** a ADR 0014, o README e o roteiro da apresentação passaram a descrever o comportamento novo.
+
+### 11. Frentes A a D
 
 Cada responsável acrescenta aqui, no mesmo formato acima (pedido feito à IA, sugestão recebida, decisão e justificativa), os usos de IA da própria frente. Uma frente que não usou IA registra isso em uma linha.

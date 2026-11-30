@@ -97,7 +97,8 @@ fica `ENVIADO` para sempre. Depois do commit, o pior caso é uma reentrega, que 
 **Por que consistência forte no estoque?**
 Vender o mesmo pão duas vezes não tem conserto depois. Por isso o saldo só é decidido no Postgres,
 com UPDATE condicional e CHECK. O custo, pelo CAP: se o banco cair, os restaurantes param de
-processar. As mensagens não se perdem; passam pelo retry e, se o banco demorar, vão para a DLQ.
+processar. As mensagens não se perdem: erro de conexão com o banco não conta como tentativa, a
+mensagem volta para a fila e é processada quando o banco volta (`FalhaDeConexaoBanco`).
 
 **Onde está o gargalo?**
 No fechamento, nos núcleos da CPU: o ganho para em 8 threads, que são os 8 processadores lógicos, e o

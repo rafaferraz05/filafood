@@ -61,7 +61,9 @@ Uma mensagem de pedido cancelado que ainda estava na fila é só confirmada pelo
 
 Variáveis opcionais: `CENTRAL_PORTA_HOST` (padrão 8088; a 8080 costuma estar ocupada),
 `RABBITMQ_PAINEL_PORTA_HOST` (15672), `DB_PASSWORD`, `RABBITMQ_USUARIO`, `RABBITMQ_SENHA`,
-`REGIOES` (`centro,boaviagem`) e `FALHAR_APOS_N` (0 desliga; veja o teste de falha).
+`REGIOES` (`centro,boaviagem`), `FALHAR_APOS_N` (0 desliga; veja o teste de falha) e
+`ATRASO_PREPARO_MS` (0 a 60000; deixa o restaurante lento para mostrar a fila crescendo, ver
+[`parte2/docs/consumidor-lento.md`](parte2/docs/consumidor-lento.md)).
 
 ### Arquitetura
 
@@ -123,7 +125,9 @@ Fluxo de um pedido, do código:
    saldo, volta ao savepoint e recusa (`RECUSADO`). O **ack só sai depois do commit**.
 3. **Erro no processamento**: a mensagem é republicada (com confirm) em `.retry` com o cabeçalho
    `tentativa`; o TTL de 2 s a devolve à fila principal. Na terceira falha ela vai para `.dlq`.
-   Se a mensagem chegar antes do commit da central (`PEDIDO_NAO_VISIVEL`), ela também passa pelo retry.
+   Se a mensagem chegar antes do commit da central, o restaurante reconsulta até 5 vezes, a cada
+   50 ms, e só então a manda para o retry (`EsperaPeloPedido`). Erro de conexão com o banco não conta
+   como tentativa: a mensagem volta para a mesma fila (`basicNack` com requeue) e não vai para a DLQ.
 
 ### Mensageria e garantias
 
