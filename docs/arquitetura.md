@@ -162,7 +162,7 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 | `V007` | recorrência (F9) |
 | `V008` | fidelidade (F8) |
 | `V009` | versão otimista em `insumo` |
-| `V900..V906` | seed de dev: insumos, produtos/fichas, pedido #1337, cardápio, entregas e pedidos do preparo |
+| `V900..V908` | seed de dev: insumos, produtos/fichas, pedido #1337, cardápio, entregas e pedidos do preparo |
 
 `ddl-auto: validate`: o schema vem só do Flyway e o Hibernate falha no boot se o mapeamento divergir.
 `movimentacao_estoque` é append-only: nenhum caminho de código altera ou apaga movimentação.

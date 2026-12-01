@@ -41,6 +41,14 @@ $log = Join-Path $root ".e2e-app.log"
 $errLog = Join-Path $root ".e2e-app.err.log"
 Remove-Item $log, $errLog -Force -ErrorAction SilentlyContinue
 
+$pidAntigo = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -First 1 -ExpandProperty OwningProcess
+if ($pidAntigo) {
+    Write-Host "==> Encerrando app antigo na porta $Port"
+    Stop-Process -Id $pidAntigo -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+}
+
 Write-Host "==> Subindo o app na porta $Port"
 $app = Start-Process -FilePath (Join-Path $root "mvnw.cmd") `
     -ArgumentList @("-o", "-pl", "apresentacao-vaadin", "-am", "spring-boot:run",

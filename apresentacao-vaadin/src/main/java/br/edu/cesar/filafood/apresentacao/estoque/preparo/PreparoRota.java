@@ -7,6 +7,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
@@ -37,11 +38,23 @@ public class PreparoRota extends Div {
 
     private final PreparoServicoAplicacao preparo;
     private final Paragraph aviso = new Paragraph();
+    private final Select<PedidoParaPreparo> seletor = new Select<>();
+    private boolean atualizandoSeletor;
     private String pedidoSelecionado;
 
     public PreparoRota(PreparoServicoAplicacao preparo) {
         this.preparo = preparo;
         aviso.setVisible(false);
+        seletor.setId("seletor-pedido-preparo");
+        seletor.setWidth("360px");
+        seletor.setItemLabelGenerator(pedido -> Identificadores.pedido(pedido.id()) + " · "
+                + pedido.estado().name().toLowerCase().replace('_', ' '));
+        seletor.addValueChangeListener(evento -> {
+            if (!atualizandoSeletor && evento.getValue() != null) {
+                pedidoSelecionado = evento.getValue().id();
+                montar();
+            }
+        });
         montar();
     }
 
@@ -58,6 +71,14 @@ public class PreparoRota extends Div {
         removeAll();
         aviso.setVisible(false);
 
+        atualizandoSeletor = true;
+        seletor.setItems(pedidos);
+        seletor.setValue(pedidos.stream()
+                .filter(pedido -> pedido.id().equals(pedidoSelecionado))
+                .findFirst()
+                .orElse(null));
+        atualizandoSeletor = false;
+
         long enviados = pedidos.stream().filter(pedido -> pedido.estado() == EstadoDoPedido.ENVIADO).count();
         long emPreparo = pedidos.stream().filter(pedido -> pedido.estado() == EstadoDoPedido.EM_PREPARO).count();
         Cabecalho cabecalho = new Cabecalho("Preparo do pedido",
@@ -68,7 +89,11 @@ public class PreparoRota extends Div {
         Paragraph rodape = new Paragraph(RODAPE);
         rodape.addClassName("rodape");
 
-        add(cabecalho, aviso, cardPedidos(pedidos), rodape);
+        Div barra = new Div();
+        barra.addClassName("barra");
+        barra.add(seletor);
+
+        add(cabecalho, aviso, barra, cardPedidos(pedidos), rodape);
         if (pedidoSelecionado == null) {
             return;
         }

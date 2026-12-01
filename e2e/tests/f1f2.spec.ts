@@ -43,6 +43,21 @@ test('F2: escolher entregador/entrega e registrar retirada e entrega', async ({ 
   await expect(page.getByText('Entrega registrada.')).toBeVisible();
 });
 
+test('F1→F2: concluir o preparo coloca o pedido no despacho', async ({ page }) => {
+  await page.goto('/preparo');
+  await page.locator('#seletor-pedido-preparo').click();
+  await page.getByRole('option', { name: /#1336/ }).click();
+  await expect(page.getByText('Itens do pedido #1336')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Iniciar preparo e dar baixa' }).click();
+  await expect(page.getByText('Preparo iniciado e insumos baixados.')).toBeVisible();
+  await page.getByRole('button', { name: 'Concluir preparo' }).click();
+  await expect(page.getByText('Preparo concluído.')).toBeVisible();
+
+  await page.goto('/despacho');
+  await expect(page.getByText('#1336').first()).toBeVisible();
+});
+
 test('F2: despacho automático mantém a tela consistente', async ({ page }) => {
   await page.goto('/despacho');
   await expect(page.getByRole('heading', { name: 'Despacho e entregas' })).toBeVisible();

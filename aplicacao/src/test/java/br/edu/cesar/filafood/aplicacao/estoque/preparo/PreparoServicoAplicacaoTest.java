@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -147,6 +148,22 @@ class PreparoServicoAplicacaoTest {
 
         assertEquals("o preparo só pode ser concluído com o pedido em preparo", erro.getMessage());
     }
+    @Test
+    void conclusaoNotificaOConsumidorDeEntrega() {
+        Insumo pao = insumos.criar("Pão callback", "un", "10");
+        Insumo carne = insumos.criar("Carne callback", "kg", "3");
+        String produto = fichas.produtoCom(pao, "1", carne, "0.150");
+        pedidos.pedido(PEDIDO, new ItemDoPedido(produto, 1));
+        AtomicReference<String> notificado = new AtomicReference<>();
+        PreparoServicoAplicacao comCallback = new PreparoServicoAplicacao(pedidos, fichas,
+                unidade -> List.of(), baixa, devolucao, notificado::set);
+
+        comCallback.iniciar(PEDIDO);
+        comCallback.concluir(PEDIDO);
+
+        assertEquals(PEDIDO, notificado.get());
+    }
+
     private static final class InsumosEmMemoria implements InsumoRepositorio {
 
         private final Map<InsumoId, Insumo> dados = new LinkedHashMap<>();

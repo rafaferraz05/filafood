@@ -29,15 +29,25 @@ public class PreparoServicoAplicacao {
     private final ProdutoRepositorioAplicacao catalogo;
     private final BaixaDoPreparoServicoAplicacao baixa;
     private final DevolucaoDoPreparoServicoAplicacao devolucao;
+    private final AposConcluirPreparo aposConcluir;
 
     public PreparoServicoAplicacao(PedidoRepositorioAplicacao pedidos, FichaTecnicaRepositorio fichas,
             ProdutoRepositorioAplicacao catalogo, BaixaDoPreparoServicoAplicacao baixa,
-            DevolucaoDoPreparoServicoAplicacao devolucao) {
+            DevolucaoDoPreparoServicoAplicacao devolucao, AposConcluirPreparo aposConcluir) {
         this.pedidos = pedidos;
         this.fichas = fichas;
         this.catalogo = catalogo;
         this.baixa = baixa;
         this.devolucao = devolucao;
+        this.aposConcluir = aposConcluir;
+    }
+
+    /** Construtor de teste/compatibilidade: conclusão sem efeito colateral. */
+    public PreparoServicoAplicacao(PedidoRepositorioAplicacao pedidos, FichaTecnicaRepositorio fichas,
+            ProdutoRepositorioAplicacao catalogo, BaixaDoPreparoServicoAplicacao baixa,
+            DevolucaoDoPreparoServicoAplicacao devolucao) {
+        this(pedidos, fichas, catalogo, baixa, devolucao, pedidoId -> {
+        });
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +101,7 @@ public class PreparoServicoAplicacao {
             throw new RegraDeNegocioException("o preparo só pode ser concluído com o pedido em preparo");
         }
         pedidos.marcarConcluido(pedidoId);
+        aposConcluir.pedidoConcluido(pedidoId);
     }
 
     private InsumoDoPreparo linhaDoInsumo(NecessidadeDoPedido.Linha linha, boolean baixado) {

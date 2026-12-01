@@ -100,8 +100,10 @@ public class VaadinAplicacao {
     @Bean
     public PreparoServicoAplicacao preparoServicoAplicacao(PedidoRepositorioAplicacao pedidos,
             FichaTecnicaRepositorio fichas, ProdutoRepositorioAplicacao catalogo,
-            BaixaDoPreparoServicoAplicacao baixa, DevolucaoDoPreparoServicoAplicacao devolucao) {
-        return new PreparoServicoAplicacao(pedidos, fichas, catalogo, baixa, devolucao);
+            BaixaDoPreparoServicoAplicacao baixa, DevolucaoDoPreparoServicoAplicacao devolucao,
+            DespachoServicoAplicacao despacho) {
+        return new PreparoServicoAplicacao(pedidos, fichas, catalogo, baixa, devolucao,
+                despacho::criarEntregaDoPedido);
     }
 
     // ----- F2: entrega --------------------------------------------------------------------
