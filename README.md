@@ -356,7 +356,7 @@ de dev traz os insumos, as fichas e o pedido #1337 dos protótipos.
 
 A F2 está completa: cadastro de entregadores e zonas, taxa calculada pela zona e gravada no
 despacho, fila de despacho, escolha do entregador elegível de menor carga, estados da entrega e
-falha com nova tentativa/cancelamento. Os dados de demonstração vêm dos seeds `V905`/`V906`.
+falha com nova tentativa/cancelamento. Os dados de demonstração vêm dos seeds `V905`–`V908`.
 
 | Tela | Rota |
 | --- | --- |
@@ -365,7 +365,7 @@ falha com nova tentativa/cancelamento. Os dados de demonstração vêm dos seeds
 | Despacho e entregas | `/despacho` |
 | Minhas entregas | `/minhas-entregas` |
 
-- Roteiro e verificação: [`docs/entrega/entregaf2.md`](docs/entrega/entregaf2.md).
+- Guia end-to-end da F2: [`docs/entrega/entregaf2.md`](docs/entrega/entregaf2.md).
 - Rastreabilidade: [`docs/entrega/rastreabilidade-f1-f2.md`](docs/entrega/rastreabilidade-f1-f2.md).
 - Padrões: Iterator, Template Method, Strategy e Observer (ADR 0010 e ADR 0013).
 

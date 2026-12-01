@@ -3,6 +3,8 @@
 > **Nota (2026-11-19):** nomes e caminhos citados neste documento refletem a estrutura anterior à refatoração do [ADR 0012](adr/0012-estrutura-e-nomenclatura-do-modelo.md) (por exemplo, pp/ e MovimentacaoNoEstoque). A estrutura atual é dominio-*, plicacao, infraestrutura e presentacao-vaadin; consulte [arquitetura.md](arquitetura.md).
 
 
+**Guias end-to-end:** [F1](entrega/entregaf1.md) e [F2](entrega/entregaf2.md).
+
 **Base:** `docs/Spec.md` (rubrica), `docs/funcionalidades.md` (RNs), `docs/dominio.md` (vocabulário) e `docs/historia-do-usuario.md` (histórias ES/EN).
 
 **Escopo:** F1 (estoque) e F2 (entrega), ambas de complexidade alta e sob responsabilidade de Gabriel Rocha. O alvo do Spec é uma aplicação **web com banco relacional** e funcionalidades **completas** — não basta a lógica de domínio em memória.
@@ -67,10 +69,10 @@
 
 ### 2.2 Persistência e modelo relacional
 
-- [ ] **G-05 — Criar o schema de F1.**
+- [x] **G-05 — Criar o schema de F1.**
   Tabelas para `unidade` (referência), `insumo`, `movimentacao_estoque`, `ficha_tecnica`, `item_ficha_tecnica` e `produto` (referência). Incluir FKs, `unidade_id`, ativo/inativo e histórico.
   **Pronto quando:** a migração cria o schema; o modelo cobre as RN 1–6.
-  **Feito:** `insumo` e `movimentacao_estoque` na `V001`, com `unidade_id`, unique por unidade/nome e checks das RN 1–3. **Falta:** `unidade`, `ficha_tecnica`, `item_ficha_tecnica` e `produto`.
+  **Feito:** `insumo`/`movimentacao_estoque` (`V001`), `produto`/`ficha_tecnica`/`item_ficha_tecnica` (`V002`) e `unidade_id` em todas as tabelas; o schema cobre as RN 1–6. `unidade` continua sendo referência enquanto a F3 não fornece a tabela real.
 
 - [x] **G-06 — Criar o schema de F2.**
   Tabelas para `entregador`, `entregador_zona`, `zona_entrega`, `entrega`, `transicao_entrega` e `pedido` (referência). Incluir tentativa, taxa, estado, motivo/observação e timestamps.
@@ -162,10 +164,10 @@
   **Pronto quando:** todas as ações dos protótipos de Insumos funcionam contra o banco.
   **Feito:** lista com saldo, mínimo e “a repor”, busca, filtro, cadastro, desativar e reativar. **Falta:** editar insumo e o ponto de pedido na lista.
 
-- [ ] **G-24 — Entrada por compra e histórico.**
+- [x] **G-24 — Entrada por compra e histórico.**
   Registrar entrada com quantidade/custo > 0, gravar movimentação imutável, somar saldo e listar o histórico do insumo.
   **Pronto quando:** a entrada aparece no histórico e altera o saldo; tentativa de alterar/excluir é recusada.
-  **Feito:** entrada com quantidade/custo, movimentação imutável, saldo e histórico na tela de detalhe. **Falta:** nada além da integração com compras (F7).
+  **Feito:** entrada com quantidade/custo, movimentação imutável, saldo e histórico na tela de detalhe. A geração automática a partir do recebimento da F7 continua opcional e fora do escopo F1/F2.
 
 - [x] **G-25 — Ficha técnica por unidade.**
   Manter ficha por produto/unidade; exigir insumo ativo, quantidade > 0 e sem duplicidade; produto sem ficha não pode ser vendido.

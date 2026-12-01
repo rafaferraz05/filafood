@@ -1,6 +1,6 @@
 # Rastreabilidade — F1 (estoque) e F2 (entrega)
 
-Este mapa fecha a ligação entre regra de negócio, história, implementação, tela e prova. Ele cobre
+Este mapa fecha a ligação entre regra de negócio, história, implementação, tela e prova. Guias end-to-end: [F1](entregaf1.md) e [F2](entregaf2.md). Ele cobre
 somente as funcionalidades sob responsabilidade de Gabriel Rocha (F1/F2); as integrações com F3/F4/F6/F7
 permanecem por contrato até os donos desses contextos.
 
