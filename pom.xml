@@ -22,6 +22,9 @@
     <module>dominio-compras</module>
     <module>dominio-fidelidade</module>
     <module>dominio-recorrencia</module>
+    <module>dominio-avaliacao</module>
+    <module>dominio-vendas</module>
+    <module>dominio-retirada</module>
     <module>aplicacao</module>
     <module>infraestrutura</module>
     <module>apresentacao-vaadin</module>
