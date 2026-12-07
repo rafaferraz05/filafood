@@ -25,6 +25,8 @@ import br.edu.cesar.filafood.dominio.cardapio.ProdutosDoCardapio;
 @Service
 public class PedidoClienteServicoAplicacao {
 
+    private static final String UNIDADE_UNICA = "Escolha apenas uma unidade para concluir seu pedido.";
+
     private final PedidoDoClienteRepositorio pedidos;
     private final UnidadeRepositorioAplicacao unidades;
     private final ProdutosDoCardapio produtos;
@@ -37,21 +39,40 @@ public class PedidoClienteServicoAplicacao {
     }
 
     @Transactional(readOnly = true)
-    public List<ProdutoParaPedido> catalogo(String regiao, List<ItemDoPedido> itens) {
-        if (regiao.isBlank()) {
-            return List.of();
+    public List<CatalogoParaPedido> catalogos(String regiao, List<ItemDoPedido> itens) {
+        if (itens.isEmpty()) {
+            if (regiao.isBlank()) {
+                return List.of();
+            }
+            return unidades.listar().stream().filter(unidade -> unidade.atende(regiao))
+                    .sorted(prioridadeDaRegiao(regiao.strip()))
+                    .map(this::catalogoDaUnidade)
+                    .filter(catalogo -> !catalogo.produtos().isEmpty())
+                    .map(CatalogoDaUnidade::opcao)
+                    .toList();
         }
         Map<String, Produto> originais = produtosDoRascunho(itens);
-        if (originais.size() != itens.size()) {
+        List<String> origens = origensDosProdutos(originais);
+        if (originais.size() != itens.size() || origens.size() != 1) {
             return List.of();
         }
-        return unidades.listar().stream().filter(unidade -> unidade.atende(regiao))
-                .sorted(prioridadeDaRegiao(regiao.strip()))
-                .map(this::catalogoDaUnidade)
-                .filter(catalogo -> catalogo.fornece(originais))
-                .flatMap(catalogo -> catalogo.produtos().stream()
-                        .map(produto -> new ProdutoParaPedido(produto.id().toString(), produto.nome(), catalogo.unidade().nome())))
-                .toList();
+        return unidades.porId(UUID.fromString(origens.getFirst()))
+                .map(unidade -> unidade.atende(regiao)
+                        ? catalogoDaUnidade(unidade).opcao()
+                        : new CatalogoParaPedido(unidade.id(), unidade.nome(), List.of()))
+                .stream().toList();
+    }
+
+    @Transactional(readOnly = true)
+    public void adicionar(Pedido rascunho, String produtoId, int quantidade) {
+        Map<String, Produto> composicao = exigirProdutosDoRascunho(rascunho.itens());
+        Produto produto = produtos.porId(ProdutoId.de(produtoId)).filter(Produto::isAtivo)
+                .orElseThrow(() -> new RegraDeNegocioException("este produto não está mais no cardápio"));
+        composicao.put(produtoId, produto);
+        String origem = exigirUnidadeUnica(composicao);
+        unidades.porId(UUID.fromString(origem)).filter(unidade -> unidade.atende(rascunho.regiao()))
+                .orElseThrow(() -> new RegraDeNegocioException("a unidade deste produto não está disponível para a região de entrega"));
+        rascunho.adicionar(produtoId, quantidade);
     }
 
     @Transactional(readOnly = true)
@@ -75,18 +96,15 @@ public class PedidoClienteServicoAplicacao {
         Pedido pedido = new Pedido(rascunho.id(), rascunho.clienteId());
         pedido.editarDados(rascunho.nomeCliente(), rascunho.endereco(), rascunho.regiao());
         List<ItemDoPedido> itensDoRascunho = rascunho.itens();
-        Map<String, Produto> originais = produtosDoRascunho(itensDoRascunho);
-        if (originais.size() != itensDoRascunho.size()) {
-            throw new RegraDeNegocioException("um dos produtos do rascunho não está mais no cardápio");
-        }
+        Map<String, Produto> originais = exigirProdutosDoRascunho(itensDoRascunho);
+        String origem = exigirUnidadeUnica(originais);
         List<Unidade> disponiveis = unidades.disponiveisParaEnvio(pedido.regiao());
         List<CatalogoDaUnidade> compativeis = disponiveis.stream().map(this::catalogoDaUnidade)
                 .filter(catalogo -> catalogo.fornece(originais))
                 .toList();
         Optional<CatalogoDaUnidade> destino = compativeis.stream()
-                .min(Comparator.comparing(CatalogoDaUnidade::unidade, prioridadeDaRegiao(pedido.regiao()))
-                        .thenComparing(catalogo -> !originais.values().stream()
-                                .allMatch(produto -> produto.unidadeId().equals(catalogo.unidade().id()))));
+                .min(Comparator.comparing((CatalogoDaUnidade catalogo) -> !catalogo.unidade().id().equals(origem))
+                        .thenComparing(CatalogoDaUnidade::unidade, prioridadeDaRegiao(pedido.regiao())));
 
         Map<String, Produto> catalogo = new LinkedHashMap<>();
         for (ItemDoPedido item : itensDoRascunho) {
@@ -146,6 +164,26 @@ public class PedidoClienteServicoAplicacao {
         return encontrados;
     }
 
+    private Map<String, Produto> exigirProdutosDoRascunho(List<ItemDoPedido> itens) {
+        Map<String, Produto> encontrados = produtosDoRascunho(itens);
+        if (encontrados.size() != itens.size()) {
+            throw new RegraDeNegocioException("um dos produtos do rascunho não está mais no cardápio");
+        }
+        return encontrados;
+    }
+
+    private static List<String> origensDosProdutos(Map<String, Produto> produtos) {
+        return produtos.values().stream().map(Produto::unidadeId).distinct().limit(2).toList();
+    }
+
+    private static String exigirUnidadeUnica(Map<String, Produto> produtos) {
+        List<String> origens = origensDosProdutos(produtos);
+        if (origens.size() != 1) {
+            throw new RegraDeNegocioException(UNIDADE_UNICA);
+        }
+        return origens.getFirst();
+    }
+
     private CatalogoDaUnidade catalogoDaUnidade(Unidade unidade) {
         return new CatalogoDaUnidade(unidade, produtos.daUnidade(unidade.id()).stream().filter(Produto::isAtivo).toList());
     }
@@ -155,6 +193,13 @@ public class PedidoClienteServicoAplicacao {
     }
 
     private record CatalogoDaUnidade(Unidade unidade, List<Produto> produtos) {
+        CatalogoParaPedido opcao() {
+            List<ProdutoParaPedido> opcoes = produtos.stream()
+                    .map(produto -> new ProdutoParaPedido(produto.id().toString(), produto.nome(), unidade.nome()))
+                    .toList();
+            return new CatalogoParaPedido(unidade.id(), unidade.nome(), opcoes);
+        }
+
         boolean fornece(Map<String, Produto> originais) {
             return originais.values().stream().allMatch(original -> equivalente(original).isPresent());
         }

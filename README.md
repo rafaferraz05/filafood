@@ -434,7 +434,9 @@ Em **Preparo do pedido**, selecione Pina para ver a fila. O catálogo filtra pel
 pelos itens já escolhidos. O envio revalida a disponibilidade e o preparo faz a baixa de estoque.
 
 Em **Unidades**, o campo **Regiões adicionais** permite configurar outros bairros. Uma unidade
-tem prioridade se aquela for sua região principal e ela fornecer toda a composição.
+da região principal é sugerida primeiro. Em **Meu pedido**, o cliente escolhe uma unidade e
+monta o rascunho com o catálogo dela. Para trocar de unidade, remove todos os itens. Se a unidade
+escolhida não puder receber o pedido no envio, uma alternativa pode receber toda a composição.
 A cobertura adicional vale para o bairro cadastrado diretamente naquela unidade.
 
 No detalhe de um pedido enviado, use **Cancelar pedido** antes de iniciar o preparo. Para comparar,

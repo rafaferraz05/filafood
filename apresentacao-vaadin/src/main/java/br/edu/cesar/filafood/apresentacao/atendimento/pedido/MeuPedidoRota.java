@@ -16,6 +16,7 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
+import br.edu.cesar.filafood.aplicacao.atendimento.pedido.CatalogoParaPedido;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.PedidoClienteServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.ProdutoParaPedido;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.RegiaoDeEntregaServicoAplicacao;
@@ -46,6 +47,8 @@ public class MeuPedidoRota extends Div {
     private final Paragraph erroCep = erro();
     private final Paragraph retornoDaRegiao = new Paragraph();
     private final Div itens = new Div();
+    private final Select<CatalogoParaPedido> unidade = new Select<>();
+    private final Paragraph regraDaUnidade = new Paragraph();
     private final Select<ProdutoParaPedido> produto = new Select<>();
     private final Input quantidadeParaAdicionar = entrada("Quantidade para adicionar", "1");
     private final Paragraph erroAdicao = erro();
@@ -95,7 +98,7 @@ public class MeuPedidoRota extends Div {
         });
         regiao.addValueChangeListener(evento -> {
             if (cliente.atual(rascunho)) {
-                atualizarCatalogo();
+                atualizarCatalogo(false);
             }
         });
 
@@ -147,6 +150,17 @@ public class MeuPedidoRota extends Div {
     }
 
     private Section adicao() {
+        unidade.setId("unidade-do-pedido");
+        unidade.setAriaLabel("Unidade do pedido");
+        unidade.setPlaceholder("Selecione uma unidade");
+        unidade.setItemLabelGenerator(CatalogoParaPedido::nomeDaUnidade);
+        unidade.addValueChangeListener(evento -> {
+            if (evento.isFromClient()) {
+                atualizarProdutos();
+            }
+        });
+        regraDaUnidade.addClassName("vazio-nota");
+        produto.setId("produto-do-pedido");
         produto.setAriaLabel("Produto");
         produto.setPlaceholder("Selecione um produto");
         produto.setItemLabelGenerator(item -> item.nome() + " · " + item.unidade());
@@ -155,7 +169,8 @@ public class MeuPedidoRota extends Div {
         disponibilidadeDoCatalogo.getElement().setAttribute("role", "status");
         Div campos = new Div(new Campo("Produto", produto), new Campo("Quantidade", quantidadeParaAdicionar));
         campos.addClassName("linha-campos-2");
-        return ExibicaoDoPedido.cartao("Adicionar ao pedido", campos, disponibilidadeDoCatalogo, erroAdicao, adicionar);
+        return ExibicaoDoPedido.cartao("Adicionar ao pedido", new Campo("Unidade do pedido", unidade),
+                regraDaUnidade, campos, disponibilidadeDoCatalogo, erroAdicao, adicionar);
     }
 
     private void adicionarItem() {
@@ -163,14 +178,31 @@ public class MeuPedidoRota extends Div {
             if (produto.getValue() == null) {
                 throw new RegraDeNegocioException("informe o produto");
             }
-            rascunho.adicionar(produto.getValue().id(), quantidade(quantidadeParaAdicionar));
+            atualizarDados();
+            servico.adicionar(rascunho, produto.getValue().id(), quantidade(quantidadeParaAdicionar));
             renderizarItens();
         });
     }
 
-    private void atualizarCatalogo() {
+    private void atualizarCatalogo(boolean manterUnidade) {
+        CatalogoParaPedido anterior = unidade.getValue();
+        boolean temItens = !rascunho.itens().isEmpty();
+        List<CatalogoParaPedido> catalogos = servico.catalogos(regiao.getValue(), rascunho.itens());
+        unidade.setItems(catalogos);
+        catalogos.stream()
+                .filter(catalogo -> manterUnidade && anterior != null && catalogo.unidadeId().equals(anterior.unidadeId()))
+                .findFirst().or(() -> catalogos.stream().findFirst()).ifPresentOrElse(unidade::setValue, unidade::clear);
+        unidade.setEnabled(!temItens && catalogos.size() > 1);
+        regraDaUnidade.setText(temItens
+                ? "Para trocar de unidade, remova todos os itens do rascunho."
+                : "Escolha apenas uma unidade para concluir seu pedido.");
+        atualizarProdutos();
+    }
+
+    private void atualizarProdutos() {
         ProdutoParaPedido selecionado = produto.getValue();
-        List<ProdutoParaPedido> opcoes = servico.catalogo(regiao.getValue(), rascunho.itens());
+        CatalogoParaPedido selecionada = unidade.getValue();
+        List<ProdutoParaPedido> opcoes = selecionada == null ? List.of() : selecionada.produtos();
         produto.setItems(opcoes);
         if (selecionado != null && opcoes.contains(selecionado)) {
             produto.setValue(selecionado);
@@ -186,7 +218,7 @@ public class MeuPedidoRota extends Div {
 
     private void renderizarItens() {
         erroEnvio.setVisible(false);
-        atualizarCatalogo();
+        atualizarCatalogo(true);
         itens.removeAll();
         if (rascunho.itens().isEmpty()) {
             itens.add(new Paragraph("Nenhum item adicionado."));

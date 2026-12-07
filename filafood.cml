@@ -100,7 +100,8 @@ BoundedContext Atendimento {
             def void remover(String produtoId);
 
             // @f4-rn4: seleciona uma unidade disponível que fornece todos os produtos.
-            // A região principal tem prioridade sobre a cobertura adicional declarada.
+            // O rascunho usa um único catálogo. A região principal tem prioridade na sugestão
+            // inicial e na seleção de uma alternativa quando a unidade escolhida não puder atender.
             // Na troca de unidade, o serviço resolve os equivalentes ativos do Cardápio por nome e categoria.
             // Sem unidade elegível para a região e a composição, registra RECUSADO com motivo.
             def void enviar(List<Unidade> unidades);

@@ -88,7 +88,8 @@ abrir a fila de outra unidade, inclusive quando ela estiver pausada e tiver pedi
    Volte à primeira aba e clique em **Salvar**. A tela deve mostrar
    `o gestor só pode acessar funcionários da sua unidade`.
 3. **Montar e enviar.** Em **Meu pedido**, informe seu nome e `Rua dos Navegantes, 100, Boa Viagem`.
-   Confira o preenchimento de **Região de entrega**, selecione **Hambúrguer Clássico · Boa Viagem**,
+   Confira o preenchimento de **Região de entrega** e a escolha em **Unidade do pedido**.
+   Selecione **Hambúrguer Clássico · Boa Viagem**,
    informe a quantidade `1` e clique em **Adicionar**. Clique em **Enviar pedido**. Anote o número
    exibido no detalhe, depois confira-o em **Meus pedidos**. Abra o endereço do detalhe em uma
    janela anônima para conferir o isolamento entre sessões.
@@ -110,8 +111,8 @@ abrir a fila de outra unidade, inclusive quando ela estiver pausada e tiver pedi
    Recarregue o detalhe para ver **em preparo**. Ao terminar, retome **Boa Viagem**.
 8. **Editar cobertura.** Em **Unidades**, abra **Editar** na linha do Pina. No campo
    **Regiões adicionais**, informe os bairros que a unidade atende, separados por vírgulas.
-   Salve e abra os detalhes para conferir. Uma unidade da região principal disponível e com todos
-   os itens tem prioridade no envio.
+   Salve e abra os detalhes para conferir. Em **Meu pedido**, a primeira sugestão é a unidade da
+   região principal. Depois de adicionar itens, remova todos antes de trocar de unidade.
 
 ## 5. Como repetir os testes
 

@@ -250,7 +250,7 @@ Classificação média conforme orientação do professor: consulta unidades e p
 
 | Campo | Conteúdo |
 | --- | --- |
-| Descrição | Cada item tem produto não vazio e quantidade inteira maior que zero. Um produto ocupa uma linha: acrescentar o mesmo produto soma a quantidade; editar a quantidade a substitui. É possível remover itens. Quantidade inválida não altera a composição anterior. |
+| Descrição | Cada item tem produto não vazio e quantidade inteira maior que zero. O rascunho usa o catálogo de uma única unidade. Um produto ocupa uma linha: acrescentar o mesmo produto soma a quantidade; editar a quantidade a substitui. É possível remover itens e trocar de unidade quando o rascunho estiver vazio. Quantidade inválida não altera a composição anterior. |
 | Consultas | nenhuma consulta adicional para validar os itens do próprio Pedido. |
 | Complexidade | baixa |
 
@@ -266,7 +266,7 @@ Classificação média conforme orientação do professor: consulta unidades e p
 
 | Campo | Conteúdo |
 | --- | --- |
-| Descrição | A tela oferece produtos ativos das unidades disponíveis que atendem a região, como principal ou adicional, e conseguem fornecer os itens já escolhidos. O envio revalida a seleção e dá prioridade ao atendimento pela região principal. Entre unidades com a mesma prioridade, prefere a unidade dos itens selecionados se ela puder atender o pedido inteiro. Se precisar trocar de unidade, cada item deve ter um equivalente ativo com o mesmo nome e categoria, sem ambiguidade. O pedido guarda os IDs dos produtos e usa os preços vigentes da unidade escolhida. Se nenhuma unidade atender a região ou fornecer toda a composição, registra recusa com o motivo correspondente. O saldo é validado ao iniciar o preparo. |
+| Descrição | A tela permite escolher uma unidade disponível que atende a região principal ou adicional e oferece apenas os produtos ativos dela. A região principal tem prioridade na sugestão inicial. No envio, o sistema revalida a unidade escolhida. Se ela não puder atender o pedido inteiro, o sistema procura uma alternativa para toda a composição, priorizando a região principal. Cada item deve ter um equivalente ativo com o mesmo nome e categoria, sem ambiguidade. O pedido guarda os IDs dos produtos e usa os preços vigentes da unidade de destino. Se nenhuma unidade atender a região ou fornecer toda a composição, registra recusa com o motivo correspondente. O saldo é validado ao iniciar o preparo. |
 | Consultas | consultar unidades disponíveis e suas regiões e conferir os produtos no Cardápio. |
 | Complexidade | média |
 

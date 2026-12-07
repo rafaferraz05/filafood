@@ -2,10 +2,15 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 async function adicionar(page: Page, produto: RegExp, quantidade: string) {
-  await page.locator('vaadin-select').click();
+  await page.locator('#produto-do-pedido').click();
   await page.getByRole('option', { name: produto }).click();
   await page.getByRole('textbox', { name: 'Quantidade para adicionar' }).fill(quantidade);
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+}
+
+async function escolherUnidade(page: Page, nome: string) {
+  await page.locator('#unidade-do-pedido').click();
+  await page.getByRole('option', { name: nome, exact: true }).click();
 }
 
 async function preencherEntrega(page: Page, regiao: string) {
@@ -205,10 +210,45 @@ test('F4: prefere a unidade da própria região quando duas unidades podem atend
   await page.getByRole('textbox', { name: 'Nome do cliente' }).fill('Cliente da prioridade');
   await page.getByRole('textbox', { name: 'Endereço de entrega' }).fill('Rua de teste, 100, Pina');
   await expect(page.getByRole('textbox', { name: 'Região de entrega' })).toHaveValue('Pina');
-  await adicionar(page, /Hambúrguer Clássico · Boa Viagem$/, '1');
+  await adicionar(page, /Hambúrguer Clássico · Pina$/, '1');
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(page.getByText('Unidade: Pina', { exact: true })).toBeVisible();
   await expect(page.getByText('enviado', { exact: true })).toBeVisible();
+});
+
+test('F4: escolhe uma unidade por rascunho e bloqueia a mistura entre abas', async ({ page, context }) => {
+  await page.goto('/meu-pedido');
+  await preencherEntrega(page, 'Boa Viagem');
+  await expect(page.getByText('Escolha apenas uma unidade para concluir seu pedido.')).toBeVisible();
+
+  const outraAba = await context.newPage();
+  try {
+    await outraAba.goto('/meu-pedido');
+    await escolherUnidade(outraAba, 'Pina');
+    await outraAba.locator('#produto-do-pedido').click();
+    await expect(outraAba.getByRole('option')).toHaveText(['Hambúrguer Clássico · Pina']);
+    await outraAba.getByRole('option', { name: 'Hambúrguer Clássico · Pina', exact: true }).click();
+
+    await adicionar(page, /Hambúrguer Clássico · Boa Viagem$/, '1');
+    await expect(page.locator('#unidade-do-pedido')).toHaveJSProperty('disabled', true);
+    await outraAba.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(outraAba.getByRole('alert')).toHaveText('Escolha apenas uma unidade para concluir seu pedido.');
+    await outraAba.reload();
+    await expect(outraAba.locator('#unidade-do-pedido')).toHaveJSProperty('disabled', true);
+    const linha = outraAba.getByRole('row').filter({ hasText: 'Hambúrguer Clássico' });
+    await expect(linha).toHaveCount(1);
+    await expect(linha.getByRole('cell').nth(1)).toHaveText('1');
+
+    await linha.getByRole('button', { name: 'Remover', exact: true }).click();
+    await expect(outraAba.locator('#unidade-do-pedido')).toHaveJSProperty('disabled', false);
+    await escolherUnidade(outraAba, 'Pina');
+    await adicionar(outraAba, /Hambúrguer Clássico · Pina$/, '1');
+    await outraAba.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(outraAba.getByText('Unidade: Pina', { exact: true })).toBeVisible();
+    await expect(outraAba.getByText('enviado', { exact: true })).toBeVisible();
+  } finally {
+    await outraAba.close();
+  }
 });
 
 test('F4: região adicional cadastrada atende sem herdar cobertura de outra unidade', async ({ page, context }) => {
@@ -226,7 +266,7 @@ test('F4: região adicional cadastrada atende sem herdar cobertura de outra unid
     await page.getByRole('textbox', { name: 'Nome do cliente' }).fill('Cliente de Piedade');
     await page.getByRole('textbox', { name: 'Endereço de entrega' }).fill('Rua de teste, 100, Piedade');
     await expect(page.getByRole('textbox', { name: 'Região de entrega' })).toHaveValue('Piedade');
-    await page.locator('vaadin-select').click();
+    await page.locator('#produto-do-pedido').click();
     await expect(page.getByRole('option')).toHaveText(['Hambúrguer Clássico · Pina']);
     await page.getByRole('option', { name: 'Hambúrguer Clássico · Pina', exact: true }).click();
     await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
