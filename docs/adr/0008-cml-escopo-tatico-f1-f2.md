@@ -2,6 +2,8 @@
 
 - **Status:** aceita para esta entrega; ratificar na reunião do grupo.
 - **Data:** 2026-11-01
+- **Evolução:** a entrega de Atendimento acrescentou o mapa de suas integrações e o modelo tático
+  de F3–F5. O [guia F3–F5](../entrega/entregaf3-f5.md) descreve o recorte atual.
 - **Contexto:** `docs/Spec.md` exige o modelo do domínio em Context Mapper (arquivo CML), e o
   requisito G-17 de `docs/requisitos-pendentes-f1-f2.md` pede os contextos Atendimento, Estoque,
   Entrega, Cardápio e Compras com os relacionamentos (upstream/downstream, ACL, shared kernel).

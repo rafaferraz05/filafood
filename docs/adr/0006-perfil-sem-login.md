@@ -2,6 +2,9 @@
 
 - **Status:** proposta, para ratificar na reunião do grupo.
 - **Data:** 2026-11-01
+- **Implementação atual no Vaadin:** a tela inicial direciona para as áreas da demonstração.
+  A barra usa o perfil da rota e o Cardápio guarda a origem do link para preservar o menu.
+  As URLs diretas continuam disponíveis. A guarda por sessão ficou como proposta.
 - **Contexto:** o Spec não exige autenticação, mas as telas separam gestor, atendente/cozinheiro e
   entregador, e o protótipo já navega por perfil (D6).
 

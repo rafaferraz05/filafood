@@ -86,12 +86,17 @@ Para regressão do trabalho do Gabriel, execute também os módulos `dominio-est
 `dominio-entrega` com `-f`. O Maven da raiz continua sendo o projeto da Parte 1.
 O relatório de atendimento é `dominio-atendimento/target/cucumber-report.html`.
 
-## O que ainda é evolução
+## Aplicação e entrega
 
-A interface real, a autenticação, a persistência e os adaptadores que ligam os módulos não
-estão presentes. Coordenadas e preço são dados de integração de endereço/produto para a entrega;
-não são inventados ou calculados por estas telas. O modelo CML de F1 e F2 está em `filafood.cml`;
-F3–F5 entram no mesmo arquivo quando o domínio de atendimento for modelado.
+A F3 e a F5 já têm interface Vaadin e persistência PostgreSQL nas rotas `/unidades` e `/funcionarios`.
+A F5 usa as unidades da F3 e protege a gestão de funcionários com um Proxy. A F4
+tem rascunho na sessão, envio integrado a unidades e cardápio, e histórico e detalhe persistidos.
+O cliente pode cancelar antes do preparo, e o histórico mostra o motivo quando faltam ficha ou insumos.
+O cancelamento e o início do preparo disputam o mesmo pedido no PostgreSQL.
+A F4 calcula o valor do pedido com os preços vigentes do Cardápio. O despacho da F2 depende
+também de coordenadas, presentes nos pedidos de demonstração da Entrega.
+O [modelo CML](../../filafood.cml) inclui os agregados de Atendimento e o mapa de suas
+integrações. Veja o [guia F3–F5](../entrega/entregaf3-f5.md) para rodar a aplicação e testar as telas.
 
 
 ## Verificação desta atualização

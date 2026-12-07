@@ -49,9 +49,10 @@ quando ela faz parte dele.
 | **Disponível** | Unidade que está **ativa** e **recebendo pedidos**. Apenas unidade disponível pode receber pedido. | aberta, livre, on-line |
 | **Pausa** | Interrupção temporária do recebimento de pedidos de uma unidade ativa. | suspensão, bloqueio, fechamento |
 | **Motivo de pausa** | Justificativa obrigatória, de até 200 caracteres, registrada ao pausar uma unidade. | observação, comentário |
-| **Região de atendimento** | Área geográfica declarada por uma unidade, na qual ela aceita pedidos. Atributo **da unidade**, distinto da **zona de entrega**. | área de cobertura, setor, bairro |
+| **Região de atendimento** | Região principal ou adicional declarada por uma unidade para receber pedidos. É usada para encaminhar pedidos à unidade. A zona de entrega é usada no cálculo da taxa. | setor, zona de entrega |
 | **Funcionário** | Pessoa vinculada a uma unidade, com uma função. Permanece consultável mesmo quando inativo. | empregado, colaborador, usuário |
 | **Função** | Papel do funcionário da unidade: `gestor`, `atendente` ou `cozinheiro`. Administrador da rede é um papel de acesso separado, não concedido pelo cadastro do gestor. | cargo, posição, perfil |
+| **Unidade do gestor** | Unidade à qual pertencem os funcionários que o gestor pode consultar ou alterar. Na demonstração, esse vínculo vem do seletor da sessão. | unidade do funcionário selecionado |
 
 ### 3.2 Cardápio e produção
 
@@ -78,11 +79,11 @@ quando ela faz parte dele.
 |---|---|---|
 | **Cliente** | Pessoa que monta, envia e acompanha pedidos. | usuário, consumidor, sócio |
 | **Pedido** | Solicitação de um cliente, com um endereço de entrega e um ou mais itens, que percorre estados até um desfecho. | ordem, solicitação, requisição |
-| **Região de entrega** | Área do endereço de entrega do pedido, comparada com a região de atendimento para escolher a unidade que o atende. | endereço, bairro, área |
+| **Região de entrega** | Área do endereço comparada com a região de atendimento da unidade. A tela sugere a região pelo endereço ou pelo bairro retornado na consulta de CEP. | endereço, zona de entrega |
 | **Rascunho** | Estado do pedido ainda editável, que não foi enviado a nenhuma unidade. | carrinho, pendente |
 | **Enviado** | Pedido aceito por uma unidade e aguardando o início do preparo. É o único estado em que o cliente pode cancelar. | aceito, recebido |
 | **Em preparo** | A unidade já consumiu os insumos e está produzindo o pedido. | preparando, em produção |
-| **Concluído** | O pedido foi produzido e seguiu para a entrega, ou ficou disponível para retirada na unidade. Não é desfecho: o pedido fica concluído enquanto a entrega corre, e passa a cancelado se ela falhar sem nova tentativa. | finalizado, pronto, entregue |
+| **Concluído** | O preparo foi finalizado. O pedido mantém esse estado enquanto aguarda ou passa pela entrega, ou fica disponível para retirada. A falha de entrega sem nova tentativa muda o estado para cancelado. | finalizado, pronto, entregue |
 | **Recusado** | Desfecho em que o pedido não chegou a ser preparado, por nenhuma unidade atender a região ou por falta de saldo de insumo, sempre com **motivo de recusa** registrado. | rejeitado, negado |
 | **Cancelado** | Desfecho: o pedido foi interrompido pelo cliente, pela unidade ou pelo sistema. O sistema cancela quando a entrega falha sem nova tentativa. | abortado, estornado |
 | **Motivo de recusa** | Justificativa obrigatória registrada quando um pedido é recusado. | erro, observação |
@@ -247,14 +248,18 @@ pelos papéis de administração. São insumos de dados para os fluxos acima.
 
 - F3 mantém unidades, incluindo pausa e retomada. Unidade nasce disponível; reativar a torna
   disponível e limpa o motivo. Pedidos já aceitos não são cancelados por pausa ou desativação.
-- F4 mantém rascunho, envio, histórico e cancelamento pelo cliente. Cancelamento do cliente
-  só ocorre antes do preparo e não devolve estoque: ele ainda não foi consumido.
-- F5 mantém pessoas da unidade. Não altera pools ou threads, nem cria administradores da rede.
+- F4 mantém o rascunho na sessão do cliente. O envio registra o pedido e seus itens no PostgreSQL.
+  O cancelamento pelo cliente ocorre enquanto o pedido está enviado, antes da baixa dos insumos.
+- F5 mantém pessoas da unidade. O gestor pode consultar e alterar somente a equipe da sua unidade.
 - Cancelar preparo pela unidade continua sendo a F1 RN 5 e devolve insumos.
 - Dados inválidos mantêm o rascunho; falta de unidade elegível ou falta de saldo gera recusa
   registrada. Só pedidos que passaram pela tentativa de envio aparecem no histórico do cliente.
-- O endereço textual e sua região são informados no pedido. Coordenadas e valor do pedido
-  são dados de integração com entrega; não são calculados pelos protótipos estáticos.
+- A região de entrega pode ser preenchida pelo endereço, por CEP ou manualmente. A unidade de
+  destino deve atender à região, na cobertura principal ou adicional, e fornecer todos os itens.
+  Quando o envio precisa mudar de unidade, o produto
+  equivalente é identificado pelo mesmo nome e categoria no Cardápio. Os preços vigentes
+  da unidade de destino compõem o valor registrado. A tela F4 grava o endereço textual e a região. O despacho da F2
+  também requer coordenadas.
 
 ### 5.5 Do pedido com cupom à conclusão do preparo
 

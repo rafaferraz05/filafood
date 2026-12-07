@@ -20,9 +20,9 @@ filafood (pom agregador: só <modules>)
 ├── dominio-atendimento/     F3–F5
 ├── dominio-cardapio/        F6 — cardápio (Produto, PeriodoPreco; main desde a F6)
 ├── dominio-compras/         F7 (Fornecedor, catálogo, sugestão e escolha)
-├── aplicacao/               serviços de aplicação (estoque, cardápio, entrega e compras) e portas
-├── infraestrutura/          JPA (estoque, cardápio e entrega), mapeadores, adaptadores e Flyway
-└── apresentacao-vaadin/     rotas Vaadin (estoque, cardápio, entrega e compras) + composition root
+├── aplicacao/               serviços de aplicação e portas
+├── infraestrutura/          mapeamentos JPA, adaptadores e Flyway
+└── apresentacao-vaadin/     rotas Vaadin e composition root
 ```
 
 A direção da dependência é sempre para dentro: `apresentacao-vaadin → aplicacao → dominio-*` e
@@ -112,7 +112,11 @@ Exemplo: abrir a ficha técnica.
 
 Escrita: `PreparoRota` → `PreparoServicoAplicacao.iniciar` → `BaixaDoPreparoServicoAplicacao`
 (Template Method) → `InsumoRepositorioJpa`. Se faltar saldo de qualquer insumo, a validação roda
-antes de qualquer gravação e a transação não altera nada.
+antes de gravar movimentações. Para pedidos da F4, a transação registra a recusa com seu motivo.
+
+Atendimento segue o mesmo caminho. O cancelamento pelo cliente e a baixa pelo preparo
+bloqueiam a mesma linha do pedido no PostgreSQL para validar a transição com o estado atual.
+O [guia de F3–F5](entrega/entregaf3-f5.md) liga as rotas aos serviços e aos adaptadores JPA.
 
 A fiação inteira — repositório → serviço de domínio → serviço de aplicação → rota — está em
 `VaadinAplicacao`: abrir esse arquivo é ver quem depende de quem.
@@ -121,9 +125,9 @@ A fiação inteira — repositório → serviço de domínio → serviço de apl
 
 - **Linguagem onipresente:** `docs/dominio.md` §3; nomes de classe, tela, cenário e mensagem saem de
   lá (o §4 lista sinônimos proibidos).
-- **Contextos delimitados como módulos:** cada `dominio-*` é um contexto; nenhum importa outro. A
-  ponte é porta + adaptador — `ProdutoRepositorioAplicacao` (F6) e `PedidoRepositorioAplicacao` (F4)
-  hoje têm adaptadores de referência (ADR 0011).
+- **Contextos delimitados como módulos:** os módulos `dominio-*` permanecem independentes.
+  Na aplicação, Atendimento consulta produtos e preços do Cardápio por `ProdutosDoCardapio`.
+  O adaptador de `PedidoRepositorioAplicacao` traduz a composição do pedido para o preparo.
 - **Agregados:** `Insumo` (raiz; `MovimentacaoEstoque` append-only; `InsumoId`/`MovimentacaoId` como
   value objects), `FichaTecnica` (raiz; `ItemDaFicha`; `FichaTecnicaId`/`ProdutoId`).
 - **Serviços de domínio:** `InsumoServico`, `FichaTecnicaServico`, `NecessidadeDoPedido` e
@@ -132,11 +136,12 @@ A fiação inteira — repositório → serviço de domínio → serviço de apl
   em `dominio-estoque/src/test/.../infraestrutura/persistencia/memoria/`.
 - **Portas:** `InsumoRepositorio`, `FichaTecnicaRepositorio` (domínio);
   `ProdutoRepositorioAplicacao`, `PedidoRepositorioAplicacao` (aplicação).
-- **Modelo tático em CML:** [`filafood.cml`](../filafood.cml), com escopo no ADR 0008.
+- **Modelagem em CML:** [`filafood.cml`](../filafood.cml) registra o mapa das integrações de
+  Atendimento e os modelos táticos de Estoque, Entrega e Atendimento.
 
 ## 5. Padrões de projeto
 
-Quatro padrões com colaboração real (ADR 0010 e ADR 0013):
+Padrões usados em Estoque, Entrega e Atendimento.
 
 | Padrão | Onde | Para quê |
 | --- | --- | --- |
@@ -144,11 +149,10 @@ Quatro padrões com colaboração real (ADR 0010 e ADR 0013):
 | Template Method | `MovimentacaoServicoAplicacao<C>` | entrada, baixa e devolução no mesmo fluxo transacional |
 | Strategy | `PoliticaDeReposicao` (F1), `PoliticaDeTaxa` e `PoliticaDeEscolhaDeEntregador` (F2) | trocar fórmula/política sem tocar nos serviços; beans em `VaadinAplicacao` |
 | Observer | `PublicadorDeEventos` + `PedidoDaEntregaListener` | a falha da entrega cancela o pedido sem o serviço de entrega conhecer essa consequência |
+| Proxy | `FuncionarioProxy` implementa `GestaoDeFuncionarios` | verifica a unidade do gestor antes de delegar a consulta ou alteração ao serviço da F5 |
 
 As subclasses do Template Method são `EntradaDeInsumoServicoAplicacao`,
 `BaixaDoPreparoServicoAplicacao` e `DevolucaoDoPreparoServicoAplicacao`.
-
-Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 
 ## 6. Persistência
 
@@ -156,13 +160,17 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 | --- | --- |
 | `V001` | `insumo`, `movimentacao_estoque` (checks de tipo, motivo, quantidade e custo) |
 | `V002` | `produto`, `ficha_tecnica`, `item_ficha_tecnica` |
-| `V003` | `pedido`, `item_pedido` (referência enquanto a F4 não existe) |
+| `V003` | tabelas iniciais de `pedido` e `item_pedido` para o preparo |
 | `V005` | tabelas de compras (F7) |
 | `V006` | `entregador`, `entregador_zona`, `zona_entrega`, `entrega`, `transicao_entrega`; valor/endereço no `pedido` |
 | `V007` | recorrência (F9) |
 | `V008` | fidelidade (F8) |
 | `V009` | versão otimista em `insumo` |
-| `V900..V908` | seed de dev: insumos, produtos/fichas, pedido #1337, cardápio, entregas e pedidos do preparo |
+| `V013` | unidades de Atendimento (F3) |
+| `V014` | funcionários vinculados à unidade (F5) |
+| `V015` | dados do cliente, região, motivo de recusa e composição dos pedidos da F4 |
+| `V016` | regiões adicionais de atendimento por unidade |
+| `V900..V912` | dados de demonstração, incluindo estoque, cardápio, pedidos, unidades e funcionários |
 
 `ddl-auto: validate`: o schema vem só do Flyway e o Hibernate falha no boot se o mapeamento divergir.
 `movimentacao_estoque` é append-only: nenhum caminho de código altera ou apaga movimentação.
@@ -170,7 +178,9 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 ## 7. Web
 
 - Casca única `MainLayout` (`.casca > .app > topbar + main.conteudo`), com a `Topbar` e a navegação
-  vinda de `TelaDoMenu` (título, rota e classe da `*Rota`).
+  vinda de `TelaDoMenu` (título, rota, classe da `*Rota` e perfis). A página inicial aponta para as
+  telas de entrada. O perfil do menu vem da rota e, no Cardápio compartilhado, da origem do link.
+  A escolha é de navegação na demonstração e os links diretos continuam disponíveis.
 - O CSS é o do protótipo: `docs/prototipos/estilo.css` é copiado no build para `META-INF/resources` e
   carregado pelo `AppShell`; `filafood-app.css` traz só o delta (outlet, diálogo, navegação, Lumo).
 - Componentes nativos (`Div`, `Span`, `Input`, `NativeButton`, `table`) onde o CSS do protótipo mira
@@ -194,15 +204,13 @@ Decorator (auditoria) entra quando houver ator real; Proxy só com ganho medido.
 | 0012 | estrutura e nomenclatura do modelo de referência (`pai`, `aplicacao`, `infraestrutura`, `apresentacao-vaadin`) |
 | 0013 | F2 entrega: modelo, persistência e Observer |
 | 0014 | Parte 2: mensageria assíncrona com RabbitMQ (substitui a 0005 em `parte2/`) |
+| [0015](adr/0015-proxy-na-gestao-de-funcionarios.md) | Proxy de proteção em Funcionários |
 
 ## 9. Limites conhecidos
 
-- Integração real entre contextos ainda não existe: `ProdutoRepositorioAplicacao` e
-  `PedidoRepositorioAplicacao` são adaptadores de referência (ADR 0011), substituídos quando F4 e F6
-  chegarem.
-- Sem ContextMap no CML (ADR 0008); o estratégico depende dos donos de F3–F11.
-- Concorrência (G-11) está coberta só em parte: há lock otimista (`@Version`) em `EntregaJpa`,
-  `EntregadorJpa`, `ContaDeFidelidadeJpa`, `RecompensaJpa` e `PlanoRecorrenteJpa`, mas o estoque do
-  monolito não tem proteção no banco nem teste concorrente. Na Parte 2 o estoque é protegido no
-  Postgres (`parte2/docs/consistencia.md`).
+- O despacho da F2 exige coordenadas. Os pedidos criados na F4 registram o endereço textual
+  e a região de entrega.
+- A concorrência do monolito tem bloqueio otimista (`@Version`) em insumos e bloqueio pessimista
+  na linha do pedido na disputa entre cancelamento e preparo. A [Parte 2](../parte2/docs/consistencia.md)
+  documenta o controle de concorrência do sistema distribuído.
 - Build de produção do Vaadin não está configurado; a aplicação roda em dev mode.

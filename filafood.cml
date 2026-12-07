@@ -1,8 +1,8 @@
 /*
- * FilaFood — modelo tático de F1 (estoque) e F2 (entrega)
+ * FilaFood — mapa de integração de Atendimento e modelos táticos
  *
- * Fonte de verdade: docs/dominio.md (vocabulário) e docs/funcionalidades.md (regras F1 e F2).
- * Cada regra cita a tag da feature que a verifica (@f1-rn1 ... @f2-rn6).
+ * Fontes: docs/dominio.md, docs/funcionalidades.md e docs/entrega/entregaf3-f5.md.
+ * As tags ligam as regras aos cenários Cucumber dos respectivos módulos.
  *
  * Como ler este arquivo:
  * - Agregado é a fronteira de consistência: de fora, só a raiz é referenciada.
@@ -15,16 +15,135 @@
  * - Dinheiro aparece como BigDecimal com escala 2, como manda docs/padroes-do-projeto.md, e é o que
  *   os módulos de F1 e F2 já fazem (D-10). Quantidade e distância continuam double no código; a
  *   escala da quantidade entra no G-09.
- * - O modelo é o alvo, não um retrato do código: identidade, unidadeId, Repository e DomainEvent
+ * - Nos modelos originais de Estoque e Entrega, identidade, unidadeId, Repository e DomainEvent
  *   seguem os requisitos G-05..G-14 e entram nas fases P1..P4. No estoque, `InsumoId`,
  *   `MovimentacaoId` e `unidadeId` já existem no código e na porta `Insumos`; os demais contextos
  *   ainda usam o nome como chave.
  *
- * Escopo: funcionalidades 1 e 2. F3–F11 entram neste arquivo, no mesmo formato, quando seus donos
- * escreverem o modelo tático. Não há ContextMap aqui de propósito: ele responde outra pergunta
- * (quem fala com quem) e não descreve o domínio; a decisão está em
- * docs/adr/0008-cml-escopo-tatico-f1-f2.md.
+ * O ContextMap cobre os contratos de Atendimento na aplicação Vaadin. Os modelos táticos
+ * dos demais contextos continuam evoluindo com as respectivas entregas.
  */
+
+ContextMap IntegracoesDeAtendimento {
+    type = SYSTEM_LANDSCAPE
+    state = AS_IS
+    contains Atendimento, Cardapio, Estoque, Entrega
+
+    // F4 consulta a disponibilidade e o preço vigente dos produtos de cada unidade.
+    Cardapio [U]->[D] Atendimento : CatalogoDoPedido {
+        implementationTechnology = "Porta Java ProdutosDoCardapio"
+    }
+
+    // F1 lê a composição e altera o estado do pedido após a baixa, a recusa ou a devolução.
+    Atendimento [U]->[D,ACL] Estoque : PedidoParaPreparo {
+        implementationTechnology = "Porta Java PedidoRepositorioAplicacao e adaptador JPA"
+        exposedAggregates = Pedido
+    }
+
+    // F2 usa pedidos concluídos com coordenadas. Hoje o endereço da tela F4 não fornece esse ponto.
+    Atendimento [U]->[D,ACL] Entrega : PedidoParaDespacho {
+        implementationTechnology = "Porta Java PedidoDaEntregaRepositorioAplicacao e adaptador JPA"
+        exposedAggregates = Pedido
+    }
+}
+
+BoundedContext Cardapio {
+    domainVisionStatement = "Mantém os produtos de cada unidade, sua disponibilidade e seu preço vigente."
+}
+
+BoundedContext Atendimento {
+    domainVisionStatement = "Mantém as unidades e suas equipes, recebe pedidos dos clientes e permite acompanhar seu andamento."
+
+    Aggregate Unidade {
+        Entity Unidade {
+            aggregateRoot
+            String id
+            String nome
+            String regiao
+            List<String> regioesAdicionais
+            String telefone
+            boolean ativa
+            boolean recebendoPedidos
+            String motivoPausa
+
+            // @f3-rn1 @f3-rn2 @f3-rn3: preserva o id, valida nome, região e telefone.
+            def void editar(String nome, String regiao, String telefone);
+
+            // @f3-rn4: a unidade nasce disponível; editar mantém a disponibilidade.
+            // Pausar exige uma unidade ativa e motivo de até 200 caracteres.
+            def void pausar(String motivo);
+            def void retomar();
+            def void desativar();
+            def void reativar();
+            def boolean atende(String regiao);
+        }
+    }
+
+    Aggregate Pedido {
+        Entity Pedido {
+            aggregateRoot
+            String id
+            String clienteId
+            String nomeCliente
+            String endereco
+            String regiao
+            String unidadeId
+            String motivoRecusa
+            - EstadoDoPedidoDoCliente estado
+            - List<ItemDoPedido> itens
+
+            // @f4-rn1 @f4-rn2 @f4-rn3: dados e itens podem mudar em rascunho.
+            // Adicionar o mesmo produto soma as quantidades; editar substitui o valor.
+            def void editarDados(String nome, String endereco, String regiao);
+            def void adicionar(String produtoId, int quantidade);
+            def void alterarQuantidade(String produtoId, int quantidade);
+            def void remover(String produtoId);
+
+            // @f4-rn4: seleciona uma unidade disponível que fornece todos os produtos.
+            // A região principal tem prioridade sobre a cobertura adicional declarada.
+            // Na troca de unidade, o serviço resolve os equivalentes ativos do Cardápio por nome e categoria.
+            // Sem unidade elegível para a região e a composição, registra RECUSADO com motivo.
+            def void enviar(List<Unidade> unidades);
+
+            // @f4-rn5: histórico e detalhe são filtrados pela identidade do cliente.
+            // @f4-rn6: o cliente só cancela em ENVIADO e disputa com o início do preparo.
+            def void cancelarPeloCliente() : write [ ENVIADO -> CANCELADO* ];
+            def void iniciarPreparo() : write [ ENVIADO -> EM_PREPARO ];
+            def void recusarNoPreparo(String motivo) : write [ ENVIADO -> RECUSADO* ];
+            def void concluirPreparo() : write [ EM_PREPARO -> CONCLUIDO ];
+        }
+
+        ValueObject ItemDoPedido {
+            String produtoId
+            int quantidade
+        }
+
+        enum EstadoDoPedidoDoCliente {
+            aggregateLifecycle
+            RASCUNHO, ENVIADO, EM_PREPARO, CONCLUIDO, RECUSADO, CANCELADO
+        }
+    }
+
+    Aggregate Funcionario {
+        Entity Funcionario {
+            aggregateRoot
+            String id
+            String unidadeId
+            String nome
+            String funcao
+            String telefone
+            boolean ativo
+
+            // @f5-rn1 @f5-rn2 @f5-rn3: vínculo fixo com a unidade, nome obrigatório,
+            // função gestor, atendente ou cozinheiro e telefone opcional válido.
+            def void editar(String nome, String funcao, String telefone);
+
+            // @f5-rn4: mantém a identidade e o vínculo ao mudar o estado.
+            def void desativar();
+            def void reativar();
+        }
+    }
+}
 
 BoundedContext Estoque {
     domainVisionStatement = "Mantém os insumos de cada unidade, o saldo que a ficha técnica consome e a reposição antes de faltar."

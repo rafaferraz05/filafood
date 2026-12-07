@@ -184,11 +184,11 @@ cliente: os perfis permanecem separados.
 | UN-02 | Como administrador da rede, quero informar a região de atendimento da unidade, para encaminhar pedidos ao destino correto. | administrador | F3 RN 2 |
 | UN-03 | Como administrador da rede, quero manter um telefone opcional válido, para contato com a unidade. | administrador | F3 RN 3 |
 | UN-04 | Como administrador da rede, quero desativar, reativar, pausar e retomar unidades, para controlar novos recebimentos sem perder os cadastros. | administrador | F3 RN 4 |
-| PE-01 | Como cliente, quero informar meus dados e endereço, para enviar um pedido que possa ser atendido. | cliente | F4 RN 1 |
+| PE-01 | Como cliente, quero informar meus dados e conferir a região sugerida pelo endereço ou CEP, para enviar um pedido para a região certa. | cliente | F4 RN 1 |
 | PE-02 | Como cliente, quero adicionar, alterar e remover itens, para montar o que desejo pedir. | cliente | F4 RN 2 |
 | PE-03 | Como cliente, quero editar ou descartar um rascunho antes de enviar, para corrigir ou desistir da montagem. | cliente | F4 RN 3 |
-| PE-04 | Como cliente, quero que uma unidade disponível da minha região receba o pedido, ou que o sistema explique a recusa. | cliente | F4 RN 4 |
-| PE-05 | Como cliente, quero consultar somente meus pedidos e seus estados, para acompanhar o andamento. | cliente | F4 RN 5 |
+| PE-04 | Como cliente, quero enviar os produtos escolhidos a uma unidade disponível que atenda minha região, ou saber por que o pedido não pode ser recebido. | cliente | F4 RN 4 |
+| PE-05 | Como cliente, quero ver os itens, o estado e o motivo de recusa dos meus pedidos, para acompanhar o que acontece após o envio. | cliente | F4 RN 5 |
 | PE-06 | Como cliente, quero cancelar enquanto o preparo não começou, para desistir sem consumo de insumos. | cliente | F4 RN 6 |
 | FU-01 | Como gestor, quero cadastrar, consultar e editar funcionários da minha unidade, para manter os dados da equipe. | gestor | F5 RN 1 |
 | FU-02 | Como gestor, quero definir a função na unidade, para distinguir suas responsabilidades. | gestor | F5 RN 2 |
@@ -196,6 +196,8 @@ cliente: os perfis permanecem separados.
 | FU-04 | Como gestor, quero desativar e reativar funcionários sem apagar dados, para manter o cadastro ao longo do tempo. | gestor | F5 RN 4 |
 
 Os protótipos e seus cenários estão mapeados em [ATENDIMENTO.md](prototipos/ATENDIMENTO.md).
+A [rastreabilidade de F3–F5](entrega/rastreabilidade-f3-f5.md) liga as histórias
+às regras, aos cenários Cucumber, ao código e às telas da aplicação.
 
 ---
 

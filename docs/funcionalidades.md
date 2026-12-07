@@ -204,7 +204,7 @@ A pausa faz parte desta funcionalidade, conforme orientação do professor.
 
 | Campo | Conteúdo |
 | --- | --- |
-| Descrição | A região de atendimento é obrigatória e pode ser editada. Ela é comparada com a região de entrega do pedido; não é a zona usada para calcular taxa. |
+| Descrição | A região principal de atendimento é obrigatória e pode ser editada. A unidade pode cadastrar regiões adicionais em que aceita pedidos. Cada região cadastrada é comparada diretamente com a região de entrega do pedido. O cálculo de taxa pertence à F2. |
 | Consultas | nenhuma consulta adicional para a validação. |
 | Complexidade | baixa |
 
@@ -266,8 +266,8 @@ Classificação média conforme orientação do professor: consulta unidades e p
 
 | Campo | Conteúdo |
 | --- | --- |
-| Descrição | O envio escolhe uma unidade disponível cuja região de atendimento corresponda à região de entrega, desconsiderando maiúsculas e espaços nas extremidades. Sem unidade elegível, registra pedido recusado com motivo. A disponibilidade é conferida na confirmação de recebimento, para uma pausa concorrente não deixar passar novo pedido. O envio não consome estoque. A validação de saldo ocorre ao iniciar o preparo. |
-| Consultas | consultar unidades disponíveis e suas regiões. |
+| Descrição | A tela oferece produtos ativos das unidades disponíveis que atendem a região, como principal ou adicional, e conseguem fornecer os itens já escolhidos. O envio revalida a seleção e dá prioridade ao atendimento pela região principal. Entre unidades com a mesma prioridade, prefere a unidade dos itens selecionados se ela puder atender o pedido inteiro. Se precisar trocar de unidade, cada item deve ter um equivalente ativo com o mesmo nome e categoria, sem ambiguidade. O pedido guarda os IDs dos produtos e usa os preços vigentes da unidade escolhida. Se nenhuma unidade atender a região ou fornecer toda a composição, registra recusa com o motivo correspondente. O saldo é validado ao iniciar o preparo. |
+| Consultas | consultar unidades disponíveis e suas regiões e conferir os produtos no Cardápio. |
 | Complexidade | média |
 
 ### RN 5: Histórico e estados
@@ -334,16 +334,17 @@ Classificação média conforme orientação do professor: consulta unidades e p
 **Histórias:** FU-01 a FU-04. **BDD:** [funcionario.feature](../dominio-atendimento/src/test/resources/br/edu/cesar/filafood/dominio/atendimento/funcionario/funcionario.feature).
 **Protótipos:** [Funcionários](prototipos/atendimento/funcionarios/funcionarios.html), com lista vazia, cadastro, edição, dados inválidos, nome longo, confirmação, desativado e reativado.
 
-## Limites de integração desta etapa
+## Integração na aplicação
 
-Os HTMLs são demonstrações estáticas por links, como os do Gabriel. Não salvam os dados digitados.
-O módulo `dominio-atendimento` executa as regras em Java puro com Cucumber e coleções em memória.
-A chamada de início de preparo recebe uma operação de consumo: o monitor do Pedido protege essa
-operação contra o cancelamento do cliente. Os testes usam um substituto do consumo para verificar
-o protocolo; não ligam automaticamente os módulos de estoque e entrega. Adaptadores, transação
-em banco, autenticação e a interface real permanecem etapas futuras. Coordenadas e valor do pedido,
-necessários à F2, serão fornecidos pela integração com endereço e produto; não há geocodificação
-ou cobrança neste protótipo.
+O módulo `dominio-atendimento` executa os cenários Cucumber em Java puro. Na aplicação Vaadin,
+os adaptadores JPA persistem unidades, funcionários e pedidos. O cancelamento e o início do
+preparo usam um bloqueio na mesma linha do pedido para decidir a transição antes de alterar o
+estado ou consumir insumos.
+
+A demonstração identifica o cliente e a unidade do gestor pela sessão. A F4 registra endereço
+textual, região e valor dos itens calculado com os preços do Cardápio. O despacho da F2 exige
+também as coordenadas. Elas estão presentes nos pedidos de demonstração da F2. Veja os fluxos
+e os comandos no [guia F3–F5](entrega/entregaf3-f5.md).
 
 ---
 

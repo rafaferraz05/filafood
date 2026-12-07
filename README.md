@@ -307,13 +307,13 @@ Os prompts, o que foi aceito, rejeitado ou corrigido e por quê estão na seçã
 | Mapa da história do usuário | [`docs/historia-do-usuario.md`](docs/historia-do-usuario.md) | preliminar |
 | Protótipos de alta fidelidade | `docs/prototipos/` | preliminar |
 | Funcionalidades e regras de negócio | [`docs/funcionalidades.md`](docs/funcionalidades.md) | tático |
-| Modelo do domínio (Context Mapper) | [`filafood.cml`](filafood.cml) | tático (F1 e F2) |
+| Mapa de contextos e modelos do domínio | [`filafood.cml`](filafood.cml) | estratégico (Atendimento e integrações) e tático (F1–F5) |
+| Guia de demonstração e validação de Atendimento | [Guia F3–F5](docs/entrega/entregaf3-f5.md) e [rastreabilidade](docs/entrega/rastreabilidade-f3-f5.md) | operacional |
 | Decisões de arquitetura (ADRs) | [`docs/adr/`](docs/adr/) | estrutural |
 | Diário de uso da IA | [`DIARIO-IA.md`](DIARIO-IA.md) | — |
 
-O CML cobre hoje o modelo tático de F1 e F2; os contextos de F3–F11 entram no mesmo arquivo quando
-seus donos escreverem o modelo. A decisão de escopo — sem ContextMap por ora — está em
-[`docs/adr/0008-cml-escopo-tatico-f1-f2.md`](docs/adr/0008-cml-escopo-tatico-f1-f2.md).
+O mapa de contextos registra as integrações de Atendimento com Cardápio, Estoque e Entrega.
+O [ADR 0008](docs/adr/0008-cml-escopo-tatico-f1-f2.md) registra a decisão inicial para F1/F2.
 
 Convenção: o CML fica na **raiz**, como no exemplo `sgb-2025-01`. A documentação fica em `docs/`.
 Os arquivos `.feature` do Cucumber ficam dentro do módulo de domínio correspondente, em
@@ -332,6 +332,23 @@ Banco do dev: copie `.env.example` para `.env` (não versionado), rode `docker c
 exporte a mesma senha para o app (`$env:DB_PASSWORD = "..."`). O perfil `dev` é o padrão, e o schema é
 aplicado pelo Flyway a partir de `infraestrutura/src/main/resources/db/migration`.
 
+
+## Navegação por perfil
+
+Abra a página inicial (`/`) e escolha como quer usar a demonstração. A barra superior mostra as
+telas do perfil atual e oferece **Trocar perfil** para voltar à seleção.
+
+| Perfil | Telas |
+| --- | --- |
+| Cliente | Meu pedido, Meus pedidos e Minha fidelidade |
+| Gestor da unidade | Funcionários, Insumos, Ficha técnica, Cardápio, Fornecedores, Compras, Entregadores, Zonas e taxas, Despacho e entregas e Recompensas |
+| Atendente ou cozinheiro | Preparo do pedido |
+| Entregador | Minhas entregas |
+| Administrador da rede | Unidades e Cardápio |
+
+O Cardápio aparece para o administrador pelo cadastro de produtos e para o gestor pelos preços
+da unidade. A escolha organiza a navegação da demonstração. Os links diretos continuam abrindo
+suas telas e a sessão do cliente mantém o rascunho ao trocar de perfil.
 
 ## Aplicação (F1 — estoque)
 
@@ -374,6 +391,60 @@ Teste E2E de F1/F2 (recria o banco, sobe o app, roda Playwright e limpa):
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\e2e-f1f2.ps1
 ```
+
+## Aplicação (F3 — unidades)
+
+O [guia end-to-end de F3–F5](docs/entrega/entregaf3-f5.md) reúne o roteiro de demonstração,
+os comandos de teste e a ligação com o modelo de domínio.
+
+No menu **Unidades** (`/unidades`), é possível buscar por nome ou região, consultar detalhes pelo
+nome da unidade, cadastrar, editar, desativar, reativar, pausar e retomar. O perfil `dev` inclui
+Boa Viagem e Centro como exemplos.
+
+Para conferir a persistência, cadastre uma unidade, pause com um motivo, edite o nome e recarregue
+a página. A unidade deve manter o ID, a região e o motivo da pausa. Depois retome o recebimento e
+confira que o motivo desapareceu dos detalhes. O fluxo também pode ser testado com
+`npm --prefix e2e test -- f3.spec.ts` após instalar as dependências do E2E e subir a aplicação.
+
+## Aplicação (F5 — funcionários)
+
+No menu **Funcionários** (`/funcionarios`), escolha a unidade do gestor de demonstração para buscar,
+consultar, cadastrar, editar, desativar e reativar funcionários. O cadastro mantém o vínculo com a
+unidade selecionada. O perfil `dev` traz Ana e Bruno em Boa Viagem e Carla no Centro.
+
+Para demonstrar o **Proxy de proteção**, deixe aberta a edição de Ana em uma aba. Abra `/funcionarios`
+em outra aba do mesmo navegador e mude a unidade do gestor para Centro. Ao tentar salvar a edição na
+primeira aba, o Proxy bloqueia a operação. Selecione Boa Viagem novamente para conferir o cadastro.
+O fluxo também pode ser testado com `npm --prefix e2e test -- f5.spec.ts`.
+O [ADR 0015](docs/adr/0015-proxy-na-gestao-de-funcionarios.md) descreve onde o Proxy entra no código.
+
+## Aplicação (F4 — pedido do cliente)
+
+Em **Meu pedido** (`/meu-pedido`), informe nome e endereço, monte a composição com os produtos do
+cardápio e envie. Um bairro cadastrado na rede, escrito separadamente no endereço, preenche a região
+automaticamente. Por exemplo, `Rua dos Navegantes, 100, Boa Viagem`. Também é possível consultar o
+bairro por CEP via ViaCEP e conferir ou preencher a região manualmente. O rascunho permanece na
+sessão até ser enviado ou descartado. **Meus pedidos**
+(`/meus-pedidos`) e os detalhes consultam no PostgreSQL apenas os pedidos vinculados àquela sessão.
+
+No perfil `dev`, as unidades **Boa Viagem** e **Pina** têm regiões principais próprias e
+atendem uma à região da outra. As duas oferecem **Hambúrguer Clássico**. Monte um rascunho
+para Boa Viagem e pause essa unidade antes de enviar. O pedido deve ir para **Pina**.
+Em **Preparo do pedido**, selecione Pina para ver a fila. O catálogo filtra pela região e
+pelos itens já escolhidos. O envio revalida a disponibilidade e o preparo faz a baixa de estoque.
+
+Em **Unidades**, o campo **Regiões adicionais** permite configurar outros bairros. Uma unidade
+tem prioridade se aquela for sua região principal e ela fornecer toda a composição.
+A cobertura adicional vale para o bairro cadastrado diretamente naquela unidade.
+
+No detalhe de um pedido enviado, use **Cancelar pedido** antes de iniciar o preparo. Para comparar,
+envie outro pedido, abra-o em **Preparo do pedido** e clique em **Iniciar preparo e dar baixa**. Desde
+então, o cliente acompanha o estado pelo histórico. Um pedido com quantidade superior ao saldo fica
+recusado com o motivo, sem baixa. O banco serializa cancelamento e preparo pelo mesmo pedido.
+
+A cozinha pode concluir pedidos do cliente sem coordenadas. Esses pedidos ficam **concluídos** no
+histórico e aguardam a integração do endereço com o despacho. Os pedidos de demonstração que já têm
+coordenadas continuam no fluxo de entrega.
 
 As seções abaixo descrevem a Parte 1 do trabalho — o protótipo local de concorrência em Java puro.
 
