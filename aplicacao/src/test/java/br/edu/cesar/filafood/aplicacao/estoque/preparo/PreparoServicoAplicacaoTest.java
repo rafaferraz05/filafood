@@ -272,6 +272,16 @@ class PreparoServicoAplicacaoTest {
         }
 
         @Override
+        public PedidoParaPreparo porIdParaAlterar(String pedidoId) {
+            return porId(pedidoId);
+        }
+
+        @Override
+        public boolean recusarSeDoCliente(String pedidoId, String motivo) {
+            return false;
+        }
+
+        @Override
         public List<PedidoParaPreparo> daUnidade(String unidadeId) {
             return porId.values().stream()
                     .filter(pedido -> pedido.unidadeId().equals(unidadeId))
