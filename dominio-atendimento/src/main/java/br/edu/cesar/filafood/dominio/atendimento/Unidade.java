@@ -1,24 +1,40 @@
 package br.edu.cesar.filafood.dominio.atendimento;
 
+import java.util.List;
+import java.util.TreeSet;
+
 public class Unidade {
     private final String id;
     private String nome, regiao, telefone;
+    private List<String> regioesAdicionais;
     private boolean ativa = true;
     private boolean recebendoPedidos = true;
     private String motivoPausa = "";
 
     public Unidade(String id, String nome, String regiao, String telefone) {
+        this(id, nome, regiao, telefone, List.of());
+    }
+
+    public Unidade(String id, String nome, String regiao, String telefone, List<String> regioesAdicionais) {
         this.id = Dados.obrigatorio(id, "informe o id da unidade");
-        editar(nome, regiao, telefone);
+        editar(nome, regiao, telefone, regioesAdicionais);
     }
 
     public synchronized void editar(String nome, String regiao, String telefone) {
+        editar(nome, regiao, telefone, regioesAdicionais);
+    }
+
+    public synchronized void editar(String nome, String regiao, String telefone, List<String> regioesAdicionais) {
         String novoNome = Dados.obrigatorio(nome, "informe o nome da unidade");
         String novaRegiao = Dados.obrigatorio(regiao, "informe a região de atendimento");
         String novoTelefone = Dados.telefone(telefone);
+        var adicionais = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        regioesAdicionais.stream().map(String::strip).filter(texto -> !texto.isEmpty())
+                .filter(texto -> !texto.equalsIgnoreCase(novaRegiao)).forEach(adicionais::add);
         this.nome = novoNome;
         this.regiao = novaRegiao;
         this.telefone = novoTelefone;
+        this.regioesAdicionais = List.copyOf(adicionais);
     }
 
     public synchronized void desativar() { ativa = false; recebendoPedidos = false; motivoPausa = ""; }
@@ -39,8 +55,11 @@ public class Unidade {
     }
 
     public synchronized boolean atende(String regiaoDeEntrega) {
-        return ativa && recebendoPedidos && regiaoDeEntrega != null
-                && regiao.equalsIgnoreCase(regiaoDeEntrega.strip());
+        if (!disponivel() || regiaoDeEntrega == null) {
+            return false;
+        }
+        String destino = regiaoDeEntrega.strip();
+        return regiao.equalsIgnoreCase(destino) || regioesAdicionais.stream().anyMatch(destino::equalsIgnoreCase);
     }
 
     /** A pausa e a confirmação de recebimento usam o mesmo monitor. */
@@ -53,6 +72,7 @@ public class Unidade {
     public String id() { return id; }
     public synchronized String nome() { return nome; }
     public synchronized String regiao() { return regiao; }
+    public synchronized List<String> regioesAdicionais() { return regioesAdicionais; }
     public synchronized String telefone() { return telefone; }
     public synchronized boolean ativa() { return ativa; }
     public synchronized boolean disponivel() { return ativa && recebendoPedidos; }

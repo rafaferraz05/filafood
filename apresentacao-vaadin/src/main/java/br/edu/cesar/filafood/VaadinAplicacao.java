@@ -101,9 +101,13 @@ public class VaadinAplicacao {
     public PreparoServicoAplicacao preparoServicoAplicacao(PedidoRepositorioAplicacao pedidos,
             FichaTecnicaRepositorio fichas, ProdutoRepositorioAplicacao catalogo,
             BaixaDoPreparoServicoAplicacao baixa, DevolucaoDoPreparoServicoAplicacao devolucao,
-            DespachoServicoAplicacao despacho) {
+            DespachoServicoAplicacao despacho, PedidoDaEntregaRepositorioAplicacao pedidosDaEntrega) {
         return new PreparoServicoAplicacao(pedidos, fichas, catalogo, baixa, devolucao,
-                despacho::criarEntregaDoPedido);
+                pedidoId -> {
+                    if (pedidosDaEntrega.podeCriarEntregaAoConcluir(pedidoId)) {
+                        despacho.criarEntregaDoPedido(pedidoId);
+                    }
+                });
     }
 
     // ----- F2: entrega --------------------------------------------------------------------

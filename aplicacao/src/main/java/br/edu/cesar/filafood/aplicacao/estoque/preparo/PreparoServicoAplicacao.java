@@ -68,7 +68,7 @@ public class PreparoServicoAplicacao {
                         item.quantidade()))
                 .toList();
         int porcoes = pedido.itens().stream().mapToInt(ItemDoPedido::quantidade).sum();
-        boolean baixado = pedido.estado() != EstadoDoPedido.ENVIADO;
+        boolean baixado = pedido.estado() == EstadoDoPedido.EM_PREPARO || pedido.estado() == EstadoDoPedido.CONCLUIDO;
 
         try {
             NecessidadeDoPedido necessidade = new NecessidadeDoPedido(pedido.itens(), produto -> fichas
@@ -85,8 +85,8 @@ public class PreparoServicoAplicacao {
     }
 
     @Transactional
-    public void iniciar(String pedidoId) {
-        baixa.executar(new BaixaDePreparo(pedidoId));
+    public Optional<String> iniciar(String pedidoId) {
+        return baixa.iniciar(new BaixaDePreparo(pedidoId));
     }
 
     @Transactional
@@ -96,7 +96,7 @@ public class PreparoServicoAplicacao {
 
     @Transactional
     public void concluir(String pedidoId) {
-        PedidoParaPreparo pedido = pedidos.porId(pedidoId);
+        PedidoParaPreparo pedido = pedidos.porIdParaAlterar(pedidoId);
         if (pedido.estado() != EstadoDoPedido.EM_PREPARO) {
             throw new RegraDeNegocioException("o preparo só pode ser concluído com o pedido em preparo");
         }

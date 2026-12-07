@@ -1,8 +1,10 @@
 package br.edu.cesar.filafood.dominio.atendimento;
 
-import java.util.Set;
+import java.util.List;
 
 public class Funcionario {
+    public static final List<String> FUNCOES = List.of("gestor", "atendente", "cozinheiro");
+
     private final String id, unidadeId;
     private String nome, funcao, telefone;
     private boolean ativo = true;
@@ -16,7 +18,7 @@ public class Funcionario {
     public void editar(String nome, String funcao, String telefone) {
         String novoNome = Dados.obrigatorio(nome, "informe o nome do funcionário");
         if (novoNome.length() > 100) throw new RegraDeNegocioException("o nome do funcionário deve ter até 100 caracteres");
-        if (!Set.of("gestor", "atendente", "cozinheiro").contains(funcao == null ? "" : funcao))
+        if (funcao == null || !FUNCOES.contains(funcao))
             throw new RegraDeNegocioException("escolha gestor, atendente ou cozinheiro");
         String novoTelefone = Dados.telefone(telefone);
         this.nome = novoNome; this.funcao = funcao; this.telefone = novoTelefone;

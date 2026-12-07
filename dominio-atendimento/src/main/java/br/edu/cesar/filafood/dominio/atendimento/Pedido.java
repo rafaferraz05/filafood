@@ -45,23 +45,35 @@ public class Pedido {
         if (itens.remove(produto) == null) throw new RegraDeNegocioException("item do pedido não encontrado");
     }
 
-    public synchronized void enviar(List<Unidade> unidades) {
+    public synchronized void validarParaEnvio() {
         exigirRascunho();
         Dados.obrigatorio(nomeCliente, "informe o nome do cliente");
         Dados.obrigatorio(endereco, "informe o endereço de entrega");
         Dados.obrigatorio(regiao, "informe a região de entrega");
         if (itens.isEmpty()) throw new RegraDeNegocioException("adicione pelo menos um item");
+    }
+
+    public synchronized void enviar(List<Unidade> unidades) {
+        enviar(unidades, "nenhuma unidade disponível atende a região de entrega");
+    }
+
+    public synchronized void enviar(List<Unidade> unidades, String motivoSemDestino) {
+        validarParaEnvio();
         for (Unidade unidade : unidades) {
             if (unidade.receber(regiao, () -> { unidadeId = unidade.id(); estado = EstadoDoPedido.ENVIADO; })) return;
         }
+        motivoRecusa = Dados.obrigatorio(motivoSemDestino, "informe o motivo de recusa");
         estado = EstadoDoPedido.RECUSADO;
-        motivoRecusa = "nenhuma unidade disponível atende a região de entrega";
     }
 
     public synchronized void cancelarPeloCliente() {
+        validarCancelamentoPeloCliente(estado);
+        estado = EstadoDoPedido.CANCELADO;
+    }
+
+    public static void validarCancelamentoPeloCliente(EstadoDoPedido estado) {
         if (estado != EstadoDoPedido.ENVIADO)
             throw new RegraDeNegocioException("o cliente só pode cancelar pedido enviado antes do preparo");
-        estado = EstadoDoPedido.CANCELADO;
     }
 
     /** A baixa da F1 e a passagem de estado ficam dentro da mesma disputa com o cancelamento. */

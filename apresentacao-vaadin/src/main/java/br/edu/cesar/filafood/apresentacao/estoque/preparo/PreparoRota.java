@@ -2,6 +2,8 @@ package br.edu.cesar.filafood.apresentacao.estoque.preparo;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
@@ -11,6 +13,8 @@ import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
+import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeResumo;
+import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.estoque.pedido.PedidoParaPreparo;
 import br.edu.cesar.filafood.aplicacao.estoque.preparo.InsumoDoPreparo;
 import br.edu.cesar.filafood.aplicacao.estoque.preparo.ItemDoPreparo;
@@ -38,13 +42,25 @@ public class PreparoRota extends Div {
 
     private final PreparoServicoAplicacao preparo;
     private final Paragraph aviso = new Paragraph();
+    private final Select<UnidadeResumo> seletorUnidade = new Select<>();
     private final Select<PedidoParaPreparo> seletor = new Select<>();
     private boolean atualizandoSeletor;
     private String pedidoSelecionado;
 
-    public PreparoRota(PreparoServicoAplicacao preparo) {
+    public PreparoRota(PreparoServicoAplicacao preparo, UnidadeServicoAplicacao unidades) {
         this.preparo = preparo;
         aviso.setVisible(false);
+        List<UnidadeResumo> cadastradas = unidades.listar();
+        seletorUnidade.setId("seletor-unidade-preparo");
+        seletorUnidade.setAriaLabel("Unidade do preparo");
+        seletorUnidade.setItems(cadastradas);
+        seletorUnidade.setItemLabelGenerator(UnidadeResumo::nome);
+        cadastradas.stream().filter(unidade -> unidade.id().toString().equals(UnidadeDeDemonstracao.ID))
+                .findFirst().or(() -> cadastradas.stream().findFirst()).ifPresent(seletorUnidade::setValue);
+        seletorUnidade.addValueChangeListener(evento -> {
+            pedidoSelecionado = null;
+            montar();
+        });
         seletor.setId("seletor-pedido-preparo");
         seletor.setWidth("360px");
         seletor.setItemLabelGenerator(pedido -> Identificadores.pedido(pedido.id()) + " · "
@@ -59,7 +75,10 @@ public class PreparoRota extends Div {
     }
 
     private void montar() {
-        List<PedidoParaPreparo> pedidos = preparo.listar(UnidadeDeDemonstracao.ID);
+        UnidadeResumo unidade = seletorUnidade.getValue();
+        String unidadeId = unidade == null ? UnidadeDeDemonstracao.ID : unidade.id().toString();
+        String unidadeNome = unidade == null ? UnidadeDeDemonstracao.NOME : unidade.nome();
+        List<PedidoParaPreparo> pedidos = preparo.listar(unidadeId);
         if (pedidoSelecionado == null || pedidos.stream().noneMatch(pedido -> pedido.id().equals(pedidoSelecionado))) {
             pedidoSelecionado = pedidos.stream()
                     .filter(pedido -> pedido.estado() == EstadoDoPedido.ENVIADO)
@@ -82,7 +101,7 @@ public class PreparoRota extends Div {
         long enviados = pedidos.stream().filter(pedido -> pedido.estado() == EstadoDoPedido.ENVIADO).count();
         long emPreparo = pedidos.stream().filter(pedido -> pedido.estado() == EstadoDoPedido.EM_PREPARO).count();
         Cabecalho cabecalho = new Cabecalho("Preparo do pedido",
-                "Fila de pedidos da unidade; abra um pedido para ver itens e insumos.");
+                "Fila de " + unidadeNome + ". Abra um pedido para ver itens e insumos.");
         cabecalho.badges(Badge.neutro(pedidos.size() + " pedidos"),
                 Badge.repor(enviados + " enviados"), Badge.alerta(emPreparo + " em preparo"));
 
@@ -91,6 +110,9 @@ public class PreparoRota extends Div {
 
         Div barra = new Div();
         barra.addClassName("barra");
+        if (unidade != null) {
+            barra.add(seletorUnidade);
+        }
         barra.add(seletor);
 
         add(cabecalho, aviso, barra, cardPedidos(pedidos), rodape);
@@ -232,8 +254,8 @@ public class PreparoRota extends Div {
                 card.add(corpoComTexto("O pedido foi concluído e os insumos consumidos não voltam ao estoque."));
             }
             case CANCELADO -> {
-                card.add(tituloDoCard("Preparo cancelado", "F1 RN 5"));
-                card.add(corpoComTexto("Os insumos consumidos voltaram ao estoque, exatamente na quantidade baixada."));
+                card.add(tituloDoCard("Pedido cancelado", "sem ações"));
+                card.add(corpoComTexto("Se o preparo já tinha começado, os insumos foram devolvidos ao estoque."));
             }
             case RECUSADO -> {
                 card.add(tituloDoCard("Pedido recusado", "F1 RN 4"));
@@ -286,7 +308,7 @@ public class PreparoRota extends Div {
     }
 
     private void darBaixa() {
-        executar(() -> preparo.iniciar(pedidoSelecionado), "Preparo iniciado e insumos baixados.");
+        executarComResultado(() -> preparo.iniciar(pedidoSelecionado), "Preparo iniciado e insumos baixados.");
     }
 
     private void concluirPreparo() {
@@ -299,11 +321,19 @@ public class PreparoRota extends Div {
     }
 
     private void executar(Runnable acao, String sucesso) {
-        try {
+        executarComResultado(() -> {
             acao.run();
+            return Optional.empty();
+        }, sucesso);
+    }
+
+    private void executarComResultado(Supplier<Optional<String>> acao, String sucesso) {
+        try {
+            Optional<String> recusa = acao.get();
             montar();
-            aviso(sucesso, true);
+            aviso(recusa.orElse(sucesso), recusa.isEmpty());
         } catch (RegraDeNegocioException excecao) {
+            montar();
             aviso(excecao.getMessage(), false);
         }
     }

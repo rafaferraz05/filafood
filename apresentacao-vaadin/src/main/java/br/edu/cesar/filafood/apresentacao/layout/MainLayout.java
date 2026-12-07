@@ -1,5 +1,7 @@
 package br.edu.cesar.filafood.apresentacao.layout;
 
+import java.util.List;
+
 import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.dom.Element;
@@ -31,7 +33,10 @@ public class MainLayout extends Div implements RouterLayout, BeforeEnterObserver
     /** Atualiza o destaque da topbar a cada navegação (o layout é reaproveitado entre as telas). */
     @Override
     public void beforeEnter(BeforeEnterEvent evento) {
-        topbar.marcarAtual(evento.getLocation().getPath());
+        var local = evento.getLocation();
+        String perfil = local.getQueryParameters().getParameters()
+                .getOrDefault("perfil", List.of()).stream().findFirst().orElse("");
+        topbar.marcarAtual(local.getPath(), perfil);
     }
 
     @Override

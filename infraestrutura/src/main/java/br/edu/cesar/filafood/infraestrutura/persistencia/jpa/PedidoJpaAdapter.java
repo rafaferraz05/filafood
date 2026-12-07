@@ -29,6 +29,12 @@ class PedidoJpaAdapter implements PedidoRepositorioAplicacao {
     }
 
     @Override
+    public PedidoParaPreparo porIdParaAlterar(String pedidoId) {
+        return pedidos.bloquearPorId(UUID.fromString(pedidoId)).map(this::paraPreparo)
+                .orElseThrow(() -> new RegraDeNegocioException("pedido não encontrado"));
+    }
+
+    @Override
     public List<PedidoParaPreparo> daUnidade(String unidadeId) {
         Map<UUID, PedidoJpa> porId = new LinkedHashMap<>();
         pedidos.findByUnidadeId(UUID.fromString(unidadeId)).forEach(pedido -> porId.put(pedido.id(), pedido));
@@ -39,6 +45,9 @@ class PedidoJpaAdapter implements PedidoRepositorioAplicacao {
     }
 
     private PedidoParaPreparo paraPreparo(PedidoJpa pedido) {
+        if (pedido.unidadeId() == null) {
+            throw new RegraDeNegocioException("pedido sem unidade de atendimento");
+        }
         List<ItemDoPedido> itens = pedido.itens().stream()
                 .map(item -> new ItemDoPedido(item.produto().id().toString(), item.quantidade()))
                 .toList();
@@ -59,6 +68,16 @@ class PedidoJpaAdapter implements PedidoRepositorioAplicacao {
     @Override
     public void marcarCancelado(String pedidoId) {
         mudarEstado(pedidoId, EstadoDoPedido.CANCELADO);
+    }
+
+    @Override
+    public boolean recusarSeDoCliente(String pedidoId, String motivo) {
+        PedidoJpa pedido = pedido(pedidoId);
+        if (!pedido.doCliente()) {
+            return false;
+        }
+        pedido.registrarRecusaDePreparo(motivo);
+        return true;
     }
 
     private void mudarEstado(String pedidoId, EstadoDoPedido estado) {

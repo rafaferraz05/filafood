@@ -35,6 +35,12 @@ class PedidoDaEntregaRepositorioJpa implements PedidoDaEntregaRepositorioAplicac
     }
 
     @Override
+    public boolean podeCriarEntregaAoConcluir(String pedidoId) {
+        PedidoJpa pedido = pedido(pedidoId);
+        return !pedido.doCliente() || (pedido.enderecoLatitude() != null && pedido.enderecoLongitude() != null);
+    }
+
+    @Override
     public void marcarCancelado(String pedidoId) {
         PedidoJpa pedido = pedido(pedidoId);
         pedido.mudarEstado(EstadoDoPedido.CANCELADO.name());

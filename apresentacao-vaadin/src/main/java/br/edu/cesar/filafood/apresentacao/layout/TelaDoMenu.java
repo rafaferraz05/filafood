@@ -1,7 +1,23 @@
 package br.edu.cesar.filafood.apresentacao.layout;
 
-import com.vaadin.flow.component.Component;
+import static br.edu.cesar.filafood.apresentacao.layout.PerfilDeNavegacao.ADMINISTRADOR;
+import static br.edu.cesar.filafood.apresentacao.layout.PerfilDeNavegacao.CLIENTE;
+import static br.edu.cesar.filafood.apresentacao.layout.PerfilDeNavegacao.COZINHA;
+import static br.edu.cesar.filafood.apresentacao.layout.PerfilDeNavegacao.ENTREGADOR;
+import static br.edu.cesar.filafood.apresentacao.layout.PerfilDeNavegacao.GESTOR;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.router.QueryParameters;
+import com.vaadin.flow.router.RouterLink;
+
+import br.edu.cesar.filafood.apresentacao.atendimento.funcionario.FuncionariosRota;
+import br.edu.cesar.filafood.apresentacao.atendimento.pedido.MeuPedidoRota;
+import br.edu.cesar.filafood.apresentacao.atendimento.pedido.MeusPedidosRota;
+import br.edu.cesar.filafood.apresentacao.atendimento.unidade.UnidadesRota;
 import br.edu.cesar.filafood.apresentacao.cardapio.CardapioRota;
 import br.edu.cesar.filafood.apresentacao.compras.FornecedoresRota;
 import br.edu.cesar.filafood.apresentacao.compras.SugestoesDeCompraRota;
@@ -13,38 +29,42 @@ import br.edu.cesar.filafood.apresentacao.estoque.ficha.FichaTecnicaRota;
 import br.edu.cesar.filafood.apresentacao.estoque.inicio.InicioRota;
 import br.edu.cesar.filafood.apresentacao.estoque.insumo.InsumosPesquisarRota;
 import br.edu.cesar.filafood.apresentacao.estoque.preparo.PreparoRota;
+import br.edu.cesar.filafood.apresentacao.fidelidade.FidelidadeRota;
+import br.edu.cesar.filafood.apresentacao.fidelidade.RecompensasRota;
 
 /**
- * Telas que aparecem na navegação da topbar, na ordem em que são exibidas.
- *
- * Nova tela com frontend entra aqui como mais uma constante: a topbar e o destaque da tela atual
- * saem daqui, sem precisar mexer no layout. A rota é o caminho da {@code @Route} da view — serve só
- * para marcar a tela atual (o destino do link vem da própria classe).
+ * Telas da topbar, com a ordem e os perfis que usam cada rota.
  */
 public enum TelaDoMenu {
 
-    FIDELIDADE("Minha fidelidade", "fidelidade", br.edu.cesar.filafood.apresentacao.fidelidade.FidelidadeRota.class),
-    RECOMPENSAS("Recompensas", "recompensas", br.edu.cesar.filafood.apresentacao.fidelidade.RecompensasRota.class),
-    INICIO("Início", "", InicioRota.class),
-    INSUMOS("Insumos", "insumos", InsumosPesquisarRota.class),
-    FICHA_TECNICA("Ficha técnica", "ficha-tecnica", FichaTecnicaRota.class),
-    CARDAPIO("Cardápio", "cardapio", CardapioRota.class),
-    FORNECEDORES("Fornecedores", "fornecedores", FornecedoresRota.class),
-    COMPRAS("Compras", "compras", SugestoesDeCompraRota.class),
-    PREPARO("Preparo do pedido", "preparo", PreparoRota.class),
-    ENTREGADORES("Entregadores", "entregadores", EntregadoresRota.class),
-    ZONAS_TAXAS("Zonas e taxas", "zonas-taxas", ZonasTaxasRota.class),
-    DESPACHO("Despacho e entregas", "despacho", DespachoRota.class),
-    MINHAS_ENTREGAS("Minhas entregas", "minhas-entregas", MinhasEntregasRota.class);
+    INICIO("Trocar perfil", "", InicioRota.class),
+    MEU_PEDIDO("Meu pedido", "meu-pedido", MeuPedidoRota.class, CLIENTE),
+    MEUS_PEDIDOS("Meus pedidos", "meus-pedidos", MeusPedidosRota.class, CLIENTE),
+    FIDELIDADE("Minha fidelidade", "fidelidade", FidelidadeRota.class, CLIENTE),
+    UNIDADES("Unidades", "unidades", UnidadesRota.class, ADMINISTRADOR),
+    FUNCIONARIOS("Funcionários", "funcionarios", FuncionariosRota.class, GESTOR),
+    INSUMOS("Insumos", "insumos", InsumosPesquisarRota.class, GESTOR),
+    FICHA_TECNICA("Ficha técnica", "ficha-tecnica", FichaTecnicaRota.class, GESTOR),
+    CARDAPIO("Cardápio", "cardapio", CardapioRota.class, ADMINISTRADOR, GESTOR),
+    FORNECEDORES("Fornecedores", "fornecedores", FornecedoresRota.class, GESTOR),
+    COMPRAS("Compras", "compras", SugestoesDeCompraRota.class, GESTOR),
+    PREPARO("Preparo do pedido", "preparo", PreparoRota.class, COZINHA),
+    ENTREGADORES("Entregadores", "entregadores", EntregadoresRota.class, GESTOR),
+    ZONAS_TAXAS("Zonas e taxas", "zonas-taxas", ZonasTaxasRota.class, GESTOR),
+    DESPACHO("Despacho e entregas", "despacho", DespachoRota.class, GESTOR),
+    MINHAS_ENTREGAS("Minhas entregas", "minhas-entregas", MinhasEntregasRota.class, ENTREGADOR),
+    RECOMPENSAS("Recompensas", "recompensas", RecompensasRota.class, GESTOR);
 
     private final String titulo;
     private final String rota;
     private final Class<? extends Component> view;
+    private final List<PerfilDeNavegacao> perfis;
 
-    TelaDoMenu(String titulo, String rota, Class<? extends Component> view) {
+    TelaDoMenu(String titulo, String rota, Class<? extends Component> view, PerfilDeNavegacao... perfis) {
         this.titulo = titulo;
         this.rota = rota;
         this.view = view;
+        this.perfis = List.of(perfis);
     }
 
     public String titulo() {
@@ -57,6 +77,23 @@ public enum TelaDoMenu {
 
     public Class<? extends Component> view() {
         return view;
+    }
+
+    boolean aparecePara(PerfilDeNavegacao perfil) {
+        return this == INICIO || perfis.contains(perfil);
+    }
+
+    Optional<PerfilDeNavegacao> perfilPara(String chave) {
+        return perfis.stream().filter(perfil -> perfil.chave().equals(chave)).findFirst()
+                .or(() -> perfis.stream().findFirst());
+    }
+
+    RouterLink linkPara(PerfilDeNavegacao perfil) {
+        RouterLink link = new RouterLink(titulo, view);
+        if (perfis.size() > 1) {
+            link.setQueryParameters(QueryParameters.simple(Map.of("perfil", perfil.chave())));
+        }
+        return link;
     }
 
     /** A tela atual é esta quando o caminho é exatamente a rota ou uma tela filha dela. */

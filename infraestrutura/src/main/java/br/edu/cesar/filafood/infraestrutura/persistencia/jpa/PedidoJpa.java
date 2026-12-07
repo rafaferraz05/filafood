@@ -1,10 +1,12 @@
 package br.edu.cesar.filafood.infraestrutura.persistencia.jpa;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import br.edu.cesar.filafood.dominio.atendimento.Pedido;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,10 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
-/**
- * Pedido de referência enquanto a F4 não existe (ADR 0011): guarda só o que a baixa e a devolução
- * precisam — unidade, estado e itens.
- */
+/** Registro compartilhado pelo histórico do cliente, preparo e entrega. */
 @Entity
 @Table(name = "pedido")
 public class PedidoJpa {
@@ -23,8 +22,23 @@ public class PedidoJpa {
     @Id
     private UUID id;
 
-    @Column(name = "unidade_id", nullable = false)
+    @Column(name = "unidade_id")
     private UUID unidadeId;
+
+    @Column(name = "cliente_id")
+    private UUID clienteId;
+
+    @Column(name = "nome_cliente", columnDefinition = "text")
+    private String nomeCliente;
+
+    @Column(name = "regiao_entrega", columnDefinition = "text")
+    private String regiaoEntrega;
+
+    @Column(name = "motivo_recusa", columnDefinition = "text")
+    private String motivoRecusa;
+
+    @Column(name = "criado_em", insertable = false, updatable = false)
+    private Instant criadoEm;
 
     @Column(nullable = false, length = 20)
     private String estado;
@@ -52,6 +66,30 @@ public class PedidoJpa {
         this.unidadeId = unidadeId;
         this.estado = estado;
     }
+
+    PedidoJpa(Pedido pedido, BigDecimal valor) {
+        this(UUID.fromString(pedido.id()), pedido.unidadeId().isEmpty() ? null : UUID.fromString(pedido.unidadeId()),
+                pedido.estado().name());
+        this.clienteId = UUID.fromString(pedido.clienteId());
+        this.nomeCliente = pedido.nomeCliente();
+        this.regiaoEntrega = pedido.regiao();
+        this.motivoRecusa = pedido.motivoRecusa();
+        this.endereco = pedido.endereco();
+        this.valor = valor;
+    }
+
+    String nomeCliente() { return nomeCliente; }
+
+    String regiaoEntrega() { return regiaoEntrega; }
+
+    String motivoRecusa() { return motivoRecusa; }
+
+    void registrarRecusaDePreparo(String motivo) {
+        motivoRecusa = motivo;
+        mudarEstado("RECUSADO");
+    }
+
+    public boolean doCliente() { return clienteId != null; }
 
     public void mudarEstado(String estado) {
         this.estado = estado;

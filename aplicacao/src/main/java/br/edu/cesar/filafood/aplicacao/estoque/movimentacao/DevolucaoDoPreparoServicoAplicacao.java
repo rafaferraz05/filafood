@@ -32,7 +32,7 @@ public class DevolucaoDoPreparoServicoAplicacao extends MovimentacaoServicoAplic
 
     @Override
     protected List<LinhaDaMovimentacao> linhas(CancelamentoDoPreparo comando) {
-        PedidoParaPreparo pedido = pedidos.porId(comando.pedidoId());
+        PedidoParaPreparo pedido = pedidos.porIdParaAlterar(comando.pedidoId());
         if (pedido.estado() != EstadoDoPedido.EM_PREPARO) {
             throw new RegraDeNegocioException("a devolução só é aceita para pedido em preparo");
         }

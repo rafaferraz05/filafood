@@ -1,7 +1,6 @@
 package br.edu.cesar.filafood.apresentacao.layout;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.Arrays;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -9,11 +8,12 @@ import com.vaadin.flow.router.RouterLink;
 
 import br.edu.cesar.filafood.apresentacao.config.UnidadeDeDemonstracao;
 
-/** Faixa vermelha do protótipo: selo FF, marca, navegação entre telas e as pills de contexto. */
+/** Faixa do protótipo, com o menu do perfil que usa a tela atual. */
 public class Topbar extends Div {
 
-    private final Map<TelaDoMenu, RouterLink> links = new LinkedHashMap<>();
-    private final Span perfil = new Span("Gestor da unidade");
+    private final Div navegacao = new Div();
+    private final Span perfil = new Span();
+    private final Span unidade = new Span("Unidade: " + UnidadeDeDemonstracao.NOME);
 
     public Topbar() {
         addClassName("topbar");
@@ -37,39 +37,43 @@ public class Topbar extends Div {
         marca.addClassName("marca");
         marca.add(selo, textos);
 
-        Span unidade = new Span("Unidade: " + UnidadeDeDemonstracao.NOME);
         unidade.addClassNames("pill", "pill-clara");
 
         perfil.addClassNames("pill", "pill-amarela");
+        navegacao.addClassName("topbar-nav");
+        navegacao.getElement().setAttribute("role", "navigation");
+        navegacao.getElement().setAttribute("aria-label", "Telas do perfil");
 
         Div pills = new Div();
         pills.addClassName("topbar-pills");
         pills.add(unidade, perfil);
 
-        add(marca, navegacao(), pills);
+        add(marca, navegacao, pills);
     }
 
-    private Div navegacao() {
-        Div navegacao = new Div();
-        navegacao.addClassName("topbar-nav");
+    public void marcarAtual(String caminho, String perfilSolicitado) {
+        navegacao.removeAll();
+        var telaAtual = Arrays.stream(TelaDoMenu.values()).filter(tela -> tela.correspondeA(caminho)).findFirst();
+        var perfilAtual = telaAtual.flatMap(tela -> tela.perfilPara(perfilSolicitado));
+        perfil.setText(perfilAtual.map(PerfilDeNavegacao::titulo).orElse("Demonstração"));
+        unidade.setVisible(perfilAtual.filter(papel ->
+                papel == PerfilDeNavegacao.GESTOR && !TelaDoMenu.FUNCIONARIOS.correspondeA(caminho)).isPresent());
+        navegacao.setVisible(perfilAtual.isPresent());
+        perfilAtual.ifPresent(papel -> mostrarLinks(papel, caminho));
+    }
+
+    private void mostrarLinks(PerfilDeNavegacao papel, String caminho) {
         for (TelaDoMenu tela : TelaDoMenu.values()) {
-            RouterLink link = new RouterLink(tela.titulo(), tela.view());
+            if (!tela.aparecePara(papel)) {
+                continue;
+            }
+            RouterLink link = tela.linkPara(papel);
             link.addClassName("topbar-nav-item");
-            links.put(tela, link);
-            navegacao.add(link);
-        }
-        return navegacao;
-    }
-
-    /** Marca na navegação a tela atual e troca a pill de perfil no fluxo do entregador. */
-    public void marcarAtual(String caminho) {
-        perfil.setText(caminho.equals("fidelidade") ? "Cliente de demonstração" : caminho.startsWith("minhas-entregas") ? "Entregador: Ana Paula Lima" : "Gestor da unidade");
-        links.forEach((tela, link) -> {
             if (tela.correspondeA(caminho)) {
                 link.addClassName("topbar-nav-atual");
-            } else {
-                link.removeClassName("topbar-nav-atual");
+                link.getElement().setAttribute("aria-current", "page");
             }
-        });
+            navegacao.add(link);
+        }
     }
 }
