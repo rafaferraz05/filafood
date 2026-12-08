@@ -27,7 +27,7 @@
 ContextMap IntegracoesDeAtendimento {
     type = SYSTEM_LANDSCAPE
     state = AS_IS
-    contains Atendimento, Cardapio, Estoque, Entrega
+    contains Atendimento, Cardapio, Estoque, Entrega, Cupom, Preparo
 
     // F4 consulta a disponibilidade e o preço vigente dos produtos de cada unidade.
     Cardapio [U]->[D] Atendimento : CatalogoDoPedido {
@@ -40,9 +40,46 @@ ContextMap IntegracoesDeAtendimento {
         exposedAggregates = Pedido
     }
 
-    // F2 usa pedidos concluídos com coordenadas. Hoje o endereço da tela F4 não fornece esse ponto.
+    // F2 usa pedidos concluídos com coordenadas. A F10 grava no envio a coordenada da região de
+    // entrega (centro da zona de mesmo nome); pedido de retirada não tem entrega.
     Atendimento [U]->[D,ACL] Entrega : PedidoParaDespacho {
         implementationTechnology = "Porta Java PedidoDaEntregaRepositorioAplicacao e adaptador JPA"
+        exposedAggregates = Pedido
+    }
+
+    // F10: o envio da F4 passa pela montagem, pelo cupom e pelo total antes de gravar o pedido.
+    Cupom [U]->[D] Atendimento : PedidoComCupom {
+        implementationTechnology = "PedidoClienteServicoAplicacao delega a PedidoComCupomServicoAplicacao"
+    }
+
+    // F10 RN 2: preço vigente e produto ativo do cardápio da unidade (F6).
+    Cardapio [U]->[D] Cupom : PrecoDoMomento {
+        implementationTechnology = "Porta Java ProdutosDoCardapio"
+    }
+
+    // F10 RN 2: ficha técnica (F1 RN 2); F10 RN 6: recusa da baixa e devolução liberam o cupom.
+    Estoque [U]->[D] Cupom : FichaEDesfechoDoPreparo {
+        implementationTechnology = "FichaTecnicaRepositorio e o decorator PreparoQueLiberaOCupom"
+    }
+
+    // F10 RN 2 e RN 4: zona que atende o endereço e taxa estimada pela política da F2.
+    Entrega [U]->[D] Cupom : TaxaEstimada {
+        implementationTechnology = "EscolhaDaZona, PoliticaDeTaxa e EntregaRepositorio (taxa gravada no despacho)"
+    }
+
+    // F11 RN 2 e RN 3: configuração de preparo e prazo prometido calculados na chegada do pedido.
+    Preparo [U]->[D] Cupom : PrazoPrometido {
+        implementationTechnology = "RecebimentoNaCozinha e PedidoNaCozinhaRepositorio"
+    }
+
+    // F11 RN 5: iniciar o preparo aciona a baixa da F1; o último item pronto conclui pela F1.
+    Estoque [U]->[D] Preparo : BaixaEConclusao {
+        implementationTechnology = "PreparoServicoAplicacao (BaixaDoEstoque no domínio da F11)"
+    }
+
+    // F11: estado, recebimento, início e conclusão vêm do registro compartilhado do pedido.
+    Atendimento [U]->[D,ACL] Preparo : PedidoNaCozinha {
+        implementationTechnology = "Adaptador JPA PedidoNaCozinhaRepositorioJpa sobre pedido e pedido_transicao"
         exposedAggregates = Pedido
     }
 }
@@ -685,4 +722,191 @@ BoundedContext Recorrencia {
     }
 }
 
+// F10: pedido com cupom de desconto e cálculo do total (dominio-cupom). Pedido, unidade e cliente são
+// de outros contextos e entram por id; o estado do pedido aqui é a visão da F10 sobre o registro
+// compartilhado, sem o rascunho, que é da F4.
+BoundedContext Cupom {
+    domainVisionStatement = "Mantém os cupons da rede, confere o cupom no envio do pedido, calcula o total e acompanha estados e cancelamentos do pedido."
 
+    Aggregate CupomDeDesconto {
+        Entity Cupom {
+            aggregateRoot
+            String id
+            String codigo
+            - TipoDeCupom tipo
+            BigDecimal valor
+            Date inicio
+            Date fim
+            BigDecimal valorMinimo
+            int limiteTotal
+            int limitePorCliente
+            List<String> unidades
+            BigDecimal descontoMaximo
+            boolean somentePrimeiroPedido
+            - EstadoDoCupom estado
+
+            // @f10-rn1: o código é normalizado (sem espaços nas pontas, em maiúsculas) e único na rede
+            // ("já existe cupom com este código"); valor maior que zero, percentual de 1 a 100, fim da
+            // validade não anterior ao início, limites maiores que zero e ao menos uma unidade.
+            def void alterar(String codigo, @TipoDeCupom tipo, BigDecimal valor, Date inicio, Date fim);
+            def void desativar() : write [ ATIVO -> DESATIVADO ];
+            def void reativar() : write [ DESATIVADO -> ATIVO ];
+            def boolean vigenteEm(Date data);
+            def boolean valeNaUnidade(String unidadeId);
+        }
+
+        enum TipoDeCupom {
+            PERCENTUAL, VALOR_FIXO
+        }
+
+        enum EstadoDoCupom {
+            aggregateLifecycle
+            ATIVO, DESATIVADO
+        }
+    }
+
+    Aggregate UsoDeCupom {
+        Entity UsoDoCupom {
+            aggregateRoot
+            String id
+            String cupomId
+            String pedidoId
+            String clienteId
+            DateTime registradoEm
+            DateTime liberadoEm
+
+            // @f10-rn3: no máximo um uso por pedido ("o pedido aceita no máximo um cupom"); o uso conta
+            // nos limites enquanto não é liberado. @f10-rn6: recusa e cancelamento antes de concluído
+            // liberam o uso.
+            def void liberar(DateTime em);
+        }
+    }
+
+    // A validação cruza o cupom, o pedido e os usos: fica no contexto, e não num agregado.
+    Service ValidacaoDoCupom {
+        // @f10-rn3: o primeiro critério violado é o motivo, nesta ordem: desativado, fora da validade,
+        // unidade, valor mínimo do subtotal, limite total, limite por cliente e primeiro pedido.
+        void validar(String codigo, String pedidoId, String clienteId, String unidadeId, BigDecimal subtotal);
+    }
+
+    Service CalculoDoTotal {
+        // @f10-rn4: desconto limitado ao subtotal e ao teto; valor do pedido = subtotal − desconto, e
+        // é ele que a zona compara com o mínimo para isentar a taxa. Retirada não tem taxa.
+        BigDecimal calcular(BigDecimal subtotal, String cupom, String modalidade);
+    }
+
+    Service CancelamentoDoPedido {
+        // @f10-rn5 @f10-rn6: o cliente cancela só o enviado; o em preparo só o gestor, com devolução do
+        // estoque; o concluído só pelo desfecho da entrega; recusado e cancelado não mudam mais.
+        // O motivo é obrigatório ("informe o motivo do cancelamento").
+        void avaliar(String estado, String quem, String motivo);
+    }
+}
+
+// F11: fila de preparo na cozinha e prazo prometido (dominio-preparo). O estado do pedido na cozinha
+// vem do registro compartilhado: a F11 grava só o prazo, os itens de preparo e os alertas.
+BoundedContext Preparo {
+    domainVisionStatement = "Mantém as estações da cozinha e o preparo de cada produto, promete o prazo na chegada do pedido, ordena a fila e alerta o gestor sobre atrasos."
+
+    Aggregate Estacao {
+        Entity EstacaoDePreparo {
+            aggregateRoot
+            String id
+            String unidadeId
+            String nome
+            int capacidade
+            - EstadoDaEstacao estado
+
+            // @f11-rn1: nome não vazio e único na unidade ("já existe estação com este nome na
+            // unidade"), capacidade maior que zero; com itens na fila não desativa ("a estação tem
+            // itens na fila e não pode ser desativada").
+            def void editar(String nome, int capacidade);
+            def void desativar() : write [ ATIVA -> INATIVA ];
+            def void reativar() : write [ INATIVA -> ATIVA ];
+        }
+
+        enum EstadoDaEstacao {
+            aggregateLifecycle
+            ATIVA, INATIVA
+        }
+    }
+
+    Aggregate Configuracao {
+        // @f11-rn2: uma estação ativa e um tempo unitário maior que zero por produto e unidade.
+        Entity ConfiguracaoDePreparo {
+            aggregateRoot
+            String unidadeId
+            String produtoId
+            String estacaoId
+            int tempoUnitarioMinutos
+        }
+    }
+
+    Aggregate CozinhaDoPedido {
+        Entity PedidoNaCozinha {
+            aggregateRoot
+            String pedidoId
+            String unidadeId
+            DateTime recebidoEm
+            DateTime prazoPrometido
+            DateTime iniciadoEm
+            DateTime concluidoEm
+            - List<ItemDePreparo> itens
+            - EstadoNaCozinha estado
+
+            // @f11-rn5: iniciar aciona a baixa da F1; recusada, o pedido fica recusado com o motivo.
+            def void iniciarPreparo() : write [ ENVIADO -> EM_PREPARO X RECUSADO* ];
+            // Cada estação marca os seus itens; o último pronto conclui o pedido.
+            def boolean marcarPronto(String itemId, String estacaoId) : write [ EM_PREPARO -> CONCLUIDO ];
+            def void cancelar() : write [ ENVIADO, EM_PREPARO -> CANCELADO* ];
+            // @f11-rn4 @f11-rn6: folga negativa é atraso.
+            def long folgaEm(DateTime agora);
+            def boolean atrasadoEm(DateTime agora);
+        }
+
+        Entity ItemDePreparo {
+            String id
+            String produtoId
+            String nome
+            int quantidade
+            String estacaoId
+            int tempoUnitarioMinutos
+            DateTime prontoEm
+        }
+
+        enum EstadoNaCozinha {
+            aggregateLifecycle
+            ENVIADO, EM_PREPARO, CONCLUIDO, RECUSADO, CANCELADO
+        }
+    }
+
+    Aggregate Atraso {
+        Entity AlertaDeAtraso {
+            aggregateRoot
+            String id
+            String pedidoId
+            String unidadeId
+            DateTime registradoEm
+            long atrasoMinutos
+            String estacaoDeMaiorCarga
+            int cargaMinutos
+        }
+    }
+
+    Service RecebimentoNaCozinha {
+        // @f11-rn3: por estação, fim = carga atual + tempo do pedido na estação (tempo ÷ capacidade,
+        // arredondado para cima); o prazo é a chegada mais o maior fim. Estação inativa impede o pedido.
+        DateTime receber(String pedidoId, String unidadeId, List<@ItemDePreparo> itens);
+    }
+
+    Service OrdemDaFila {
+        // @f11-rn4: atrasados primeiro, do mais atrasado; depois a menor folga, menos itens e chegada.
+        List<@PedidoNaCozinha> ordenar(List<@PedidoNaCozinha> pedidos, DateTime agora);
+    }
+
+    Service VigilanciaDeAtraso {
+        // @f11-rn6: atraso acima de 15 minutos grava um alerta, uma vez por pedido, com a estação ativa
+        // de maior carga.
+        List<@AlertaDeAtraso> vigiar(List<@PedidoNaCozinha> pedidos, DateTime agora);
+    }
+}

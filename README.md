@@ -307,12 +307,14 @@ Os prompts, o que foi aceito, rejeitado ou corrigido e por quê estão na seçã
 | Mapa da história do usuário | [`docs/historia-do-usuario.md`](docs/historia-do-usuario.md) | preliminar |
 | Protótipos de alta fidelidade | `docs/prototipos/` | preliminar |
 | Funcionalidades e regras de negócio | [`docs/funcionalidades.md`](docs/funcionalidades.md) | tático |
-| Mapa de contextos e modelos do domínio | [`filafood.cml`](filafood.cml) | estratégico (Atendimento e integrações) e tático (F1–F5) |
+| Mapa de contextos e modelos do domínio | [`filafood.cml`](filafood.cml) | estratégico (Atendimento e integrações) e tático (F1–F5, F8–F11) |
 | Guia de demonstração e validação de Atendimento | [Guia F3–F5](docs/entrega/entregaf3-f5.md) e [rastreabilidade](docs/entrega/rastreabilidade-f3-f5.md) | operacional |
+| Guia de demonstração de cupom e fila de preparo | [Guia F10–F11](docs/entrega/entregaf10-f11.md) e [rastreabilidade](docs/entrega/rastreabilidade-f10-f11.md) | operacional |
 | Decisões de arquitetura (ADRs) | [`docs/adr/`](docs/adr/) | estrutural |
 | Diário de uso da IA | [`DIARIO-IA.md`](DIARIO-IA.md) | — |
 
-O mapa de contextos registra as integrações de Atendimento com Cardápio, Estoque e Entrega.
+O mapa de contextos registra as integrações de Atendimento com Cardápio, Estoque e Entrega, e as de
+Cupom (F10) e Preparo (F11) com esses contextos.
 O [ADR 0008](docs/adr/0008-cml-escopo-tatico-f1-f2.md) registra a decisão inicial para F1/F2.
 
 Convenção: o CML fica na **raiz**, como no exemplo `sgb-2025-01`. A documentação fica em `docs/`.

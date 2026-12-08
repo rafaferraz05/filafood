@@ -590,8 +590,10 @@ de preparo da F11.
 - Tela **Detalhe do pedido**: itens, cupom aplicado, valores e histórico de estados com data e hora. [Enviado](prototipos/cupom/pedido-detalhe.html), concluído, recusado, cancelado e total final.
 - Formulários exibem os erros das RN 1, 2 e 3 ao lado do campo.
 
-**Histórias:** CU-01 a CU-06. Nesta etapa a funcionalidade é entregue como protótipo navegável, documentado em
-[CUPOM-E-PREPARO.md](prototipos/CUPOM-E-PREPARO.md).
+**Histórias:** CU-01 a CU-06. Os protótipos estão documentados em
+[CUPOM-E-PREPARO.md](prototipos/CUPOM-E-PREPARO.md). A implementação vai do domínio (`dominio-cupom`) às
+telas Cupons, Pedidos e Detalhe do pedido e ao envio de **Meu pedido**, da F4; o roteiro está no
+[guia F10–F11](entrega/entregaf10-f11.md).
 
 ---
 
@@ -679,12 +681,22 @@ em todas as telas.
 - Tela **Painel do gestor**: pedidos atrasados, alertas gravados e carga por estação. [Com dados](prototipos/preparo/painel.html), novo alerta e sem atrasos.
 - Formulários exibem os erros das RN 1 e 2 ao lado do campo.
 
-**Histórias:** CZ-01 a CZ-06. Nesta etapa a funcionalidade é entregue como protótipo navegável, documentado em
-[CUPOM-E-PREPARO.md](prototipos/CUPOM-E-PREPARO.md).
+**Histórias:** CZ-01 a CZ-06. Os protótipos estão documentados em
+[CUPOM-E-PREPARO.md](prototipos/CUPOM-E-PREPARO.md). A implementação vai do domínio (`dominio-preparo`) às
+telas Estações, Preparo dos produtos, Fila de preparo e Painel da cozinha; o roteiro está no
+[guia F10–F11](entrega/entregaf10-f11.md).
 
-## Limites de integração da F10 e da F11
+## Integração da F10 e da F11
 
 A F10 e a F11 usam dados de outras funcionalidades: o cardápio e a ficha técnica (F6 e F1 RN 2), as zonas e a
-taxa (F2 RN 3), a baixa e a devolução de estoque (F1 RN 4 e RN 5) e a fila de despacho (F2). Nos protótipos,
-esses dados aparecem com os mesmos valores das telas dessas funcionalidades; a ligação real entre elas é etapa
-futura.
+taxa (F2 RN 3), a baixa e a devolução de estoque (F1 RN 4 e RN 5) e a fila de despacho (F2). Na aplicação, as
+duas trabalham sobre o mesmo pedido da F4, conforme o
+[ADR 0016](adr/0016-integracao-f10-f11-no-pedido-compartilhado.md):
+
+- O envio de **Meu pedido** passa pela montagem, pelo prazo, pelo cupom e pelo total antes de gravar; se
+  alguma regra recusar, nada é gravado.
+- Toda mudança de estado do pedido grava data, hora e motivo, venha de qual funcionalidade vier.
+- **Iniciar preparo** aciona a baixa da F1, e o último item pronto conclui o pedido pela F1, que o coloca na
+  fila de despacho da F2.
+- Sem geocodificação, a coordenada da entrega é o centro da zona com o nome da região. Região sem zona de
+  mesmo nome segue sem taxa estimada, e a taxa é a gravada no despacho.

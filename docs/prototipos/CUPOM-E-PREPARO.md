@@ -18,6 +18,10 @@ Roteiro C.
 
 A numeração F10 e F11 continua a do repositório, que já usa F8 e F9 para fidelidade e refeições recorrentes.
 
+Na aplicação Vaadin, a tela Novo pedido é o **Meu pedido** da F4, com a modalidade, o cupom e os
+indicadores de valores; as demais telas têm as rotas listadas no [guia F10–F11](../entrega/entregaf10-f11.md).
+A Tela Painel do gestor aparece no menu como **Painel da cozinha**.
+
 ## Papéis
 
 - **Cliente** (Ana): monta o pedido, aplica o cupom e confere o total. Tela Novo pedido.
