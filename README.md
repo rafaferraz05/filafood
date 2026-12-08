@@ -369,6 +369,8 @@ de dev traz os insumos, as fichas e o pedido #1337 dos protótipos.
 - Arquitetura e camadas: [`docs/arquitetura.md`](docs/arquitetura.md).
 - Como avaliar sem montar ambiente (GitHub, CI e Codespaces) e roteiro de demonstração:
   [`docs/entrega/entregaf1.md`](docs/entrega/entregaf1.md).
+- Comparação com o modelo de referência `sgb-2025-01`:
+[`docs/entrega/comparacao-com-sgb.md`](docs/entrega/comparacao-com-sgb.md).
 - O que a F1 entrega e o que falta: [`docs/requisitos-pendentes-f1-f2.md`](docs/requisitos-pendentes-f1-f2.md).
 
 ## Aplicação (F2 — entrega)

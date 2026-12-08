@@ -20,6 +20,8 @@ filafood (pom agregador: só <modules>)
 ├── dominio-atendimento/     F3–F5
 ├── dominio-cardapio/        F6 — cardápio (Produto, PeriodoPreco; main desde a F6)
 ├── dominio-compras/         F7 (Fornecedor, catálogo, sugestão e escolha)
+├── dominio-fidelidade/      F8 (conta, pontos e recompensas)
+├── dominio-recorrencia/     F9 (planos e ocorrências)
 ├── aplicacao/               serviços de aplicação e portas
 ├── infraestrutura/          mapeamentos JPA, adaptadores e Flyway
 └── apresentacao-vaadin/     rotas Vaadin e composition root
@@ -214,3 +216,10 @@ As subclasses do Template Method são `EntradaDeInsumoServicoAplicacao`,
   na linha do pedido na disputa entre cancelamento e preparo. A [Parte 2](../parte2/docs/consistencia.md)
   documenta o controle de concorrência do sistema distribuído.
 - Build de produção do Vaadin não está configurado; a aplicação roda em dev mode.
+
+## 10. Comparação com o SGB-2025-01
+
+O mapa detalhado de módulos, nomes e diferenças conscientes está em
+[`comparacao-com-sgb.md`](entrega/comparacao-com-sgb.md). Em resumo: o FilaFood mantém o mesmo
+desenho `pai`/`dominio-*`/`aplicacao`/`infraestrutura`/`apresentacao-vaadin`; usa somente Vaadin; não
+materializou `dominio-compartilhado`; e o CML cobre o tático de F1/F2/F8/F9, sem ContextMap (ADR 0008).
