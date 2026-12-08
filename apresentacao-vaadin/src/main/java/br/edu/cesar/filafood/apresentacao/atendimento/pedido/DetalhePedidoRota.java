@@ -10,10 +10,13 @@ import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.HasUrlParameter;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouterLink;
 
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.PedidoClienteServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.PedidoDoCliente;
 import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.avaliacao.AvaliacaoServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.retirada.RetiradaServicoAplicacao;
 import br.edu.cesar.filafood.apresentacao.cupom.ValoresDoPedido;
 import br.edu.cesar.filafood.apresentacao.layout.Acao;
 import br.edu.cesar.filafood.apresentacao.layout.Cabecalho;
@@ -30,12 +33,17 @@ public class DetalhePedidoRota extends Div implements HasUrlParameter<String> {
     private final SessaoDoCliente cliente;
     private final PedidoClienteServicoAplicacao servico;
     private final UnidadeServicoAplicacao unidades;
+    private final AvaliacaoServicoAplicacao avaliacoes;
+    private final RetiradaServicoAplicacao retiradas;
 
     public DetalhePedidoRota(SessaoDoCliente cliente, PedidoClienteServicoAplicacao servico,
-            UnidadeServicoAplicacao unidades) {
+            UnidadeServicoAplicacao unidades, AvaliacaoServicoAplicacao avaliacoes,
+            RetiradaServicoAplicacao retiradas) {
         this.cliente = cliente;
         this.servico = servico;
         this.unidades = unidades;
+        this.avaliacoes = avaliacoes;
+        this.retiradas = retiradas;
     }
 
     @Override
@@ -53,6 +61,14 @@ public class DetalhePedidoRota extends Div implements HasUrlParameter<String> {
             renderizar(pedido);
             if (pedido.estado() == EstadoDoPedido.ENVIADO) {
                 acoes.add(Acao.perigo("Cancelar pedido", () -> confirmarCancelamento(pedido.id())));
+            }
+            // F12 RN 1 e RN 3: avaliar o pedido concluído, uma única vez.
+            if (pedido.estado() == EstadoDoPedido.CONCLUIDO) {
+                boolean avaliado = avaliacoes.doPedido(pedido.id().toString()).isPresent();
+                RouterLink avaliar = new RouterLink(avaliado ? "Ver avaliação" : "Avaliar pedido",
+                        AvaliarPedidoRota.class, pedido.id().toString());
+                avaliar.addClassNames("btn", "btn-primario");
+                acoes.add(avaliar);
             }
         } catch (IllegalArgumentException recusa) {
             add(aviso("pedido não encontrado para este cliente"));
@@ -93,6 +109,8 @@ public class DetalhePedidoRota extends Div implements HasUrlParameter<String> {
                         ? "retirada na unidade" : pedido.endereco())),
                 new Paragraph("Região: " + pedido.regiao()), new Paragraph("Unidade: " + unidade),
                 ExibicaoDoPedido.estado(pedido.estado())), ExibicaoDoPedido.cartao("Itens do pedido", tabela));
+        // F14 RN 1: senha de retirada do pedido, quando ele é de retirada.
+        retiradas.senhaDoPedido(pedido.id().toString()).ifPresent(senha -> add(ExibicaoDoPedido.senha(senha)));
         grade.addClassName("grid-2");
         add(grade);
         // F10 e F11: valores gravados no envio, cupom, histórico de estados e prazo prometido.

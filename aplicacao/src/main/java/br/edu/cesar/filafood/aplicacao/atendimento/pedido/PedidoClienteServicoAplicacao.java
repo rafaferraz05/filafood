@@ -20,6 +20,7 @@ import br.edu.cesar.filafood.aplicacao.cupom.EnvioPreparado;
 import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.cupom.RascunhoComCupom;
 import br.edu.cesar.filafood.aplicacao.cupom.ResumoDoPedido;
+import br.edu.cesar.filafood.aplicacao.retirada.RetiradaServicoAplicacao;
 import br.edu.cesar.filafood.dominio.atendimento.EstadoDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.ItemDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.Pedido;
@@ -41,19 +42,28 @@ public class PedidoClienteServicoAplicacao {
     private final ProdutosDoCardapio produtos;
     /** F10 e F11: cupom, valores e prazo do pedido. Ausente, o envio é o da F4 sem eles. */
     private final PedidoComCupomServicoAplicacao comCupom;
+    /** F14: pedido de retirada enviado recebe a senha do dia. Ausente, nenhuma senha é emitida. */
+    private final RetiradaServicoAplicacao retiradas;
 
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
             ProdutosDoCardapio produtos) {
-        this(pedidos, unidades, produtos, null);
+        this(pedidos, unidades, produtos, null, null);
+    }
+
+    public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom) {
+        this(pedidos, unidades, produtos, comCupom, null);
     }
 
     @Autowired
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
-            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom) {
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom,
+            RetiradaServicoAplicacao retiradas) {
         this.pedidos = pedidos;
         this.unidades = unidades;
         this.produtos = produtos;
         this.comCupom = comCupom;
+        this.retiradas = retiradas;
     }
 
     @Transactional(readOnly = true)
@@ -181,6 +191,12 @@ public class PedidoClienteServicoAplicacao {
             comCupom.gravar(envio);
             return envio;
         }));
+        if (retiradas != null && pedido.retirada() && pedido.estado() == EstadoDoPedido.ENVIADO) {
+            traduzir(() -> {
+                retiradas.pedidoEnviado(pedido.id(), pedido.unidadeId(), true);
+                return pedido;
+            });
+        }
         return UUID.fromString(pedido.id());
     }
 
@@ -223,12 +239,13 @@ public class PedidoClienteServicoAplicacao {
                 codigoDoCupom);
     }
 
-    /** As regras da F10 e da F11 chegam com a mensagem delas; a tela da F4 mostra a recusa da F4. */
+    /** As regras da F10, da F11 e da F14 chegam com a mensagem delas; a tela da F4 mostra a recusa da F4. */
     private static <T> T traduzir(Supplier<T> acao) {
         try {
             return acao.get();
         } catch (br.edu.cesar.filafood.dominio.cupom.RegraDeNegocioException
-                | br.edu.cesar.filafood.dominio.preparo.RegraDeNegocioException recusa) {
+                | br.edu.cesar.filafood.dominio.preparo.RegraDeNegocioException
+                | br.edu.cesar.filafood.dominio.retirada.RegraDeNegocioException recusa) {
             throw new RegraDeNegocioException(recusa.getMessage());
         }
     }

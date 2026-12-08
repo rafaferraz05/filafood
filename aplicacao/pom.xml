@@ -48,6 +48,18 @@
       <groupId>br.edu.cesar.filafood</groupId>
       <artifactId>dominio-preparo</artifactId>
     </dependency>
+    <dependency>
+      <groupId>br.edu.cesar.filafood</groupId>
+      <artifactId>dominio-avaliacao</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>br.edu.cesar.filafood</groupId>
+      <artifactId>dominio-vendas</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>br.edu.cesar.filafood</groupId>
+      <artifactId>dominio-retirada</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework</groupId>

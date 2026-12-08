@@ -18,6 +18,7 @@ import br.edu.cesar.filafood.apresentacao.atendimento.funcionario.FuncionariosRo
 import br.edu.cesar.filafood.apresentacao.atendimento.pedido.MeuPedidoRota;
 import br.edu.cesar.filafood.apresentacao.atendimento.pedido.MeusPedidosRota;
 import br.edu.cesar.filafood.apresentacao.atendimento.unidade.UnidadesRota;
+import br.edu.cesar.filafood.apresentacao.avaliacao.AvaliacoesDaUnidadeRota;
 import br.edu.cesar.filafood.apresentacao.cardapio.CardapioRota;
 import br.edu.cesar.filafood.apresentacao.compras.FornecedoresRota;
 import br.edu.cesar.filafood.apresentacao.compras.SugestoesDeCompraRota;
@@ -33,6 +34,9 @@ import br.edu.cesar.filafood.apresentacao.estoque.insumo.InsumosPesquisarRota;
 import br.edu.cesar.filafood.apresentacao.estoque.preparo.PreparoRota;
 import br.edu.cesar.filafood.apresentacao.fidelidade.FidelidadeRota;
 import br.edu.cesar.filafood.apresentacao.fidelidade.RecompensasRota;
+import br.edu.cesar.filafood.apresentacao.retirada.RetiradaRota;
+import br.edu.cesar.filafood.apresentacao.vendas.PainelDeVendasRota;
+import br.edu.cesar.filafood.apresentacao.vendas.RelatoriosSalvosRota;
 import br.edu.cesar.filafood.apresentacao.preparo.EstacoesRota;
 import br.edu.cesar.filafood.apresentacao.preparo.FilaDePreparoRota;
 import br.edu.cesar.filafood.apresentacao.preparo.PainelDaCozinhaRota;
@@ -65,7 +69,11 @@ public enum TelaDoMenu {
     PEDIDOS_DA_UNIDADE("Pedidos", "pedidos", PedidosDaUnidadeRota.class, GESTOR),
     ESTACOES("Estações", "estacoes", EstacoesRota.class, GESTOR),
     PREPARO_DOS_PRODUTOS("Preparo dos produtos", "preparo-dos-produtos", PreparoDosProdutosRota.class, GESTOR),
-    PAINEL_DA_COZINHA("Painel da cozinha", "painel-da-cozinha", PainelDaCozinhaRota.class, GESTOR);
+    PAINEL_DA_COZINHA("Painel da cozinha", "painel-da-cozinha", PainelDaCozinhaRota.class, GESTOR),
+    RETIRADA("Retirada de pedidos", "retirada", RetiradaRota.class, COZINHA),
+    AVALIACOES("Avaliações", "avaliacoes", AvaliacoesDaUnidadeRota.class, GESTOR),
+    PAINEL_DE_VENDAS("Painel de vendas", "painel-de-vendas", PainelDeVendasRota.class, GESTOR),
+    RELATORIOS_DE_VENDAS("Relatórios de vendas", "relatorios-de-vendas", RelatoriosSalvosRota.class, GESTOR);
 
     private final String titulo;
     private final String rota;

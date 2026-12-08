@@ -11,6 +11,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeRepositorioAplicacao;
+import br.edu.cesar.filafood.aplicacao.avaliacao.AvaliacaoServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.avaliacao.NomesDosProdutos;
 import br.edu.cesar.filafood.aplicacao.cupom.CentroDaZonaDaRegiao;
 import br.edu.cesar.filafood.aplicacao.cupom.CoordenadaDaRegiao;
 import br.edu.cesar.filafood.aplicacao.cupom.CupomServicoAplicacao;
@@ -18,15 +20,28 @@ import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomRepositorio;
 import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.cupom.PedidosDaUnidadeServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.cupom.PreparoQueLiberaOCupom;
+import br.edu.cesar.filafood.aplicacao.retirada.ClientesDosPedidos;
+import br.edu.cesar.filafood.aplicacao.retirada.RetiradaServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.vendas.VendasServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.preparo.ConfiguracaoServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.preparo.EstacaoServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.preparo.FilaDePreparoServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.preparo.PainelDoGestorServicoAplicacao;
+import br.edu.cesar.filafood.dominio.avaliacao.AvaliacaoRepositorio;
+import br.edu.cesar.filafood.dominio.avaliacao.AvaliacaoServico;
+import br.edu.cesar.filafood.dominio.avaliacao.PedidoDaAvaliacao;
 import br.edu.cesar.filafood.dominio.cardapio.ProdutosDoCardapio;
 import br.edu.cesar.filafood.dominio.cupom.cupom.CupomRepositorio;
 import br.edu.cesar.filafood.dominio.cupom.cupom.CupomServico;
 import br.edu.cesar.filafood.dominio.cupom.uso.AplicacaoDoCupom;
 import br.edu.cesar.filafood.dominio.cupom.uso.UsoDoCupomRepositorio;
+import br.edu.cesar.filafood.dominio.retirada.RetiradaRepositorio;
+import br.edu.cesar.filafood.dominio.retirada.RetiradaServico;
+import br.edu.cesar.filafood.dominio.vendas.ConfiguracaoDoRelatorioRepositorio;
+import br.edu.cesar.filafood.dominio.vendas.FuncionariosDaUnidade;
+import br.edu.cesar.filafood.dominio.vendas.PedidosContados;
+import br.edu.cesar.filafood.dominio.vendas.RelatorioRepositorio;
+import br.edu.cesar.filafood.dominio.vendas.VendasServico;
 import br.edu.cesar.filafood.dominio.preparo.atraso.AlertaRepositorio;
 import br.edu.cesar.filafood.dominio.preparo.atraso.VigilanciaDeAtraso;
 import br.edu.cesar.filafood.dominio.preparo.configuracao.ConfiguracaoRepositorio;
@@ -142,12 +157,14 @@ public class VaadinAplicacao {
             FichaTecnicaRepositorio fichas, ProdutoRepositorioAplicacao catalogo,
             BaixaDoPreparoServicoAplicacao baixa, DevolucaoDoPreparoServicoAplicacao devolucao,
             DespachoServicoAplicacao despacho, PedidoDaEntregaRepositorioAplicacao pedidosDaEntrega,
-            AplicacaoDoCupom cupons) {
+            AplicacaoDoCupom cupons, RetiradaServicoAplicacao retiradas) {
         return new PreparoQueLiberaOCupom(pedidos, fichas, catalogo, baixa, devolucao,
                 pedidoId -> {
                     if (pedidosDaEntrega.podeCriarEntregaAoConcluir(pedidoId)) {
                         despacho.criarEntregaDoPedido(pedidoId);
                     }
+                    // F14 RN 2: o pedido de retirada concluído entra na lista de chamada.
+                    retiradas.pedidoConcluido(pedidoId);
                 }, cupons, RELOGIO);
     }
 
@@ -302,6 +319,41 @@ public class VaadinAplicacao {
     public FilaDePreparoServicoAplicacao filaDePreparoServicoAplicacao(PedidoNaCozinhaRepositorio pedidos,
             PreparoServicoAplicacao preparo, PainelDoGestorServicoAplicacao painel) {
         return new FilaDePreparoServicoAplicacao(pedidos, preparo, painel, RELOGIO);
+    }
+
+    // ----- F12 avaliação, F13 painel de vendas e F14 retirada com senha -----------------------
+
+    @Bean
+    public AvaliacaoServico avaliacaoServico(AvaliacaoRepositorio avaliacoes, PedidoDaAvaliacao pedidos) {
+        return new AvaliacaoServico(avaliacoes, pedidos, RELOGIO);
+    }
+
+    @Bean
+    public AvaliacaoServicoAplicacao avaliacaoServicoAplicacao(AvaliacaoServico avaliacoes,
+            AvaliacaoRepositorio repositorio, NomesDosProdutos produtos) {
+        return new AvaliacaoServicoAplicacao(avaliacoes, repositorio, produtos);
+    }
+
+    @Bean
+    public VendasServico vendasServico(PedidosContados pedidos, FuncionariosDaUnidade funcionarios,
+            ConfiguracaoDoRelatorioRepositorio configuracoes, RelatorioRepositorio relatorios) {
+        return new VendasServico(pedidos, funcionarios, configuracoes, relatorios, RELOGIO);
+    }
+
+    @Bean
+    public VendasServicoAplicacao vendasServicoAplicacao(VendasServico vendas) {
+        return new VendasServicoAplicacao(vendas);
+    }
+
+    @Bean
+    public RetiradaServico retiradaServico(RetiradaRepositorio retiradas) {
+        return new RetiradaServico(retiradas, RELOGIO);
+    }
+
+    @Bean
+    public RetiradaServicoAplicacao retiradaServicoAplicacao(RetiradaServico retiradas,
+            RetiradaRepositorio repositorio, ClientesDosPedidos clientes) {
+        return new RetiradaServicoAplicacao(retiradas, repositorio, clientes, RELOGIO);
     }
 
     public static void main(String[] args) {

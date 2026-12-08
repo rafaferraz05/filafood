@@ -99,6 +99,21 @@
       </dependency>
       <dependency>
         <groupId>br.edu.cesar.filafood</groupId>
+        <artifactId>dominio-avaliacao</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>br.edu.cesar.filafood</groupId>
+        <artifactId>dominio-vendas</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>br.edu.cesar.filafood</groupId>
+        <artifactId>dominio-retirada</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>br.edu.cesar.filafood</groupId>
         <artifactId>aplicacao</artifactId>
         <version>${project.version}</version>
       </dependency>
