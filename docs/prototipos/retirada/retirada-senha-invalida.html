@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilaFood · Retirada de pedidos</title>
+<link rel="stylesheet" href="../estilo.css?v=3">
+</head>
+<body>
+<div class="casca">
+
+  <nav class="gui">
+    <div class="gui-linha">
+      <span class="gui-pontos"><i></i><i></i><i></i></span>
+      <span class="gui-titulo">Protótipo FilaFood</span>
+      <span class="gui-fluxo">F14 · retirada</span>
+      <span class="gui-dir">
+        <a class="b-nav" href="../index.html#fluxo-retirada">Mapa</a>
+        <span class="b-seta">·</span>
+        <a class="b-nav b-nav-atual" href="retirada.html">Retirada de pedidos</a>
+        <span class="b-seta">›</span>
+        <a class="b-nav" href="meu-pedido-senha.html">Meu pedido com senha</a>
+      </span>
+    </div>
+    <div class="gui-linha">
+      <span class="gui-rotulo">Estado da tela</span>
+      <span class="gui-estados">
+        <a class="b-estado" href="retirada.html">lista de chamada</a>
+        <a class="b-estado" href="retirada-vazia.html">sem pedidos</a>
+        <a class="b-estado" href="retirada-entregue.html">entregue</a>
+        <a class="b-estado" href="retirada-senha-nao-encontrada.html">senha não encontrada</a>
+        <a class="b-estado b-estado-atual" href="retirada-senha-invalida.html">senha inválida</a>
+        <a class="b-estado" href="retirada-confirmar-remocao.html">confirmar remoção</a>
+        <a class="b-estado" href="retirada-removida.html">removida</a>
+      </span>
+      <span class="gui-dir"><a class="b-nav" href="meu-pedido-senha.html">Tela do cliente ›</a></span>
+    </div>
+  </nav>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="marca">
+      <div class="marca-selo">FF</div>
+      <div>
+        <div class="marca-nome">FilaFood</div>
+        <div class="marca-sub">rede de restaurantes</div>
+      </div>
+    </div>
+    <div class="topbar-pills">
+      <span class="pill pill-clara">Unidade: Boa Viagem</span>
+      <span class="pill pill-amarela">Atendente</span>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <div class="cabecalho">
+      <div>
+        <h1>Retirada de pedidos</h1>
+        <p class="subtitulo">Pedidos de retirada prontos na unidade Boa Viagem, em 08/12/2026 às 19:30.</p>
+      </div>
+      <div class="badges"><span class="badge badge-neutro">3 aguardando</span><span class="badge badge-repor">1 não retirado</span></div>
+    </div>
+
+    <div class="alerta">A senha deve conter apenas números.</div>
+    <div class="barra">
+      <input type="text" placeholder="Senha do pedido" value="abc">
+      <a class="btn btn-primario">Entregar produto</a>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Senha</th><th>Cliente</th><th>Aguardando</th><th>Situação</th><th class="acoes">Ações</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="destaque">005</td><td>Fernanda</td><td>34 min</td><td><span class="badge badge-repor"><span class="bolinha"></span>não retirado</span></td><td class="acoes"><a href="retirada-entregue.html">Entregar produto</a><a class="apagada" href="retirada-confirmar-remocao.html">Remover produto</a></td></tr>
+        <tr><td class="destaque">006</td><td>João</td><td>21 min</td><td><span class="badge badge-ok"><span class="bolinha"></span>aguardando retirada</span></td><td class="acoes"><a href="retirada-entregue.html">Entregar produto</a><a class="apagada" href="retirada-confirmar-remocao.html">Remover produto</a></td></tr>
+        <tr><td class="destaque">007</td><td>Helena</td><td>12 min</td><td><span class="badge badge-ok"><span class="bolinha"></span>aguardando retirada</span></td><td class="acoes"><a href="retirada-entregue.html">Entregar produto</a><a class="apagada" href="retirada-confirmar-remocao.html">Remover produto</a></td></tr>
+      </tbody>
+    </table>
+    <div class="rodape">O pedido aguardando há 30 minutos ou mais é sinalizado como não retirado. Nada é cancelado automaticamente.</div>
+
+    <p class="anotacao"><b>Protótipo de alta fidelidade · Retirada de pedidos · estado senha inválida</b> · F14 RN 3 (senha inválida)</p>
+
+  </main>
+</div>
+</div>
+</body>
+</html>
