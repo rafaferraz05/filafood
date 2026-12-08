@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilaFood · Meus pedidos</title>
+<link rel="stylesheet" href="../estilo.css?v=3">
+</head>
+<body>
+<div class="casca">
+
+  <nav class="gui">
+    <div class="gui-linha">
+      <span class="gui-pontos"><i></i><i></i><i></i></span>
+      <span class="gui-titulo">Protótipo FilaFood</span>
+      <span class="gui-fluxo">F12 · avaliação</span>
+      <span class="gui-dir">
+        <a class="b-nav" href="../index.html#fluxo-avaliacao">Mapa</a>
+        <span class="b-seta">·</span>
+        <a class="b-nav b-nav-atual" href="meus-pedidos.html">Meus pedidos</a>
+        <span class="b-seta">›</span>
+        <a class="b-nav" href="avaliacao.html">Avaliar pedido</a>
+        <span class="b-seta">›</span>
+        <a class="b-nav" href="avaliacoes-unidade.html">Avaliações da unidade</a>
+      </span>
+    </div>
+    <div class="gui-linha">
+      <span class="gui-rotulo">Estado da tela</span>
+      <span class="gui-estados">
+        <a class="b-estado b-estado-atual" href="meus-pedidos.html">com pedidos</a>
+        <a class="b-estado" href="meus-pedidos-vazio.html">sem pedidos</a>
+      </span>
+      <span class="gui-dir"><a class="b-nav" href="avaliacao.html">Avaliar pedido ›</a></span>
+    </div>
+  </nav>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="marca">
+      <div class="marca-selo">FF</div>
+      <div>
+        <div class="marca-nome">FilaFood</div>
+        <div class="marca-sub">rede de restaurantes</div>
+      </div>
+    </div>
+    <div class="topbar-pills">
+      <span class="pill pill-clara">Unidade: Boa Viagem</span>
+      <span class="pill pill-amarela">Cliente</span>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <div class="cabecalho">
+      <div>
+        <h1>Meus pedidos</h1>
+        <p class="subtitulo">Pedidos da Helena. Só o pedido concluído pode ser avaliado.</p>
+      </div>
+      <div class="badges"><span class="badge badge-neutro">3 pedidos</span><span class="badge badge-ok">1 avaliado</span></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Pedido</th><th>Data</th><th>Total</th><th>Estado</th><th class="acoes">Ações</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="destaque">#3105</td><td>08/12/2026 12:10</td><td>R$&nbsp;19,50</td><td><span class="badge badge-ok"><span class="bolinha"></span>concluído</span></td><td class="acoes"><a href="avaliacao.html">Avaliar pedido</a></td></tr>
+        <tr><td class="destaque">#3098</td><td>07/12/2026 19:40</td><td>R$&nbsp;27,00</td><td><span class="badge badge-ok"><span class="bolinha"></span>concluído</span></td><td class="acoes"><a href="avaliacao-duplicada.html">Ver avaliação</a></td></tr>
+        <tr><td class="destaque">#3110</td><td>08/12/2026 19:05</td><td>R$&nbsp;18,00</td><td><span class="badge badge-alerta"><span class="bolinha"></span>enviado</span></td><td class="acoes"><a class="apagada">Avaliar pedido</a></td></tr>
+      </tbody>
+    </table>
+    <div class="rodape">A ação Avaliar pedido só fica ativa depois que o pedido é concluído.</div>
+
+    <p class="anotacao"><b>Protótipo de alta fidelidade · Meus pedidos · estado com pedidos</b> · F12 RN 1 (pedido concluído e do cliente)</p>
+
+  </main>
+</div>
+</div>
+</body>
+</html>
