@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface GestaoDeFuncionarios {
+    void excluir(UUID unidadeId, UUID funcionarioId);
+
     List<FuncionarioResumo> listar(UUID unidadeId);
 
     FuncionarioResumo obter(UUID unidadeId, UUID funcionarioId);

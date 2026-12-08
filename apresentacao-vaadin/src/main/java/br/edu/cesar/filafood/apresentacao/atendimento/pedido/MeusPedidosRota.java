@@ -43,7 +43,7 @@ public class MeusPedidosRota extends Div {
             return;
         }
 
-        List<UnidadeResumo> cadastradas = unidades.listar();
+        List<UnidadeResumo> cadastradas = unidades.listarParaHistorico();
         Tabela tabela = new Tabela("Pedido", "Unidade", "Itens", "Estado", "Ação");
         tabela.addClassName("tabela-rolavel");
         for (PedidoDoCliente pedido : historico) {

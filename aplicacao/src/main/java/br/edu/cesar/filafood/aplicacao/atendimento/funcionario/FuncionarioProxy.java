@@ -53,6 +53,11 @@ public class FuncionarioProxy implements GestaoDeFuncionarios {
         servico.reativar(autorizar(unidadeId), funcionarioId);
     }
 
+    @Override
+    public void excluir(UUID unidadeId, UUID funcionarioId) {
+        servico.excluir(autorizar(unidadeId), funcionarioId);
+    }
+
     private UUID autorizar(UUID unidadeId) {
         return unidadeDoGestor.atual().filter(id -> id.equals(unidadeId))
                 .orElseThrow(() -> new RegraDeNegocioException("o gestor só pode acessar funcionários da sua unidade"));

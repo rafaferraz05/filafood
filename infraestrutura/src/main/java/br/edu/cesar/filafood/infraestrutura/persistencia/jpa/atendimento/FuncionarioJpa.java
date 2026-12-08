@@ -30,6 +30,14 @@ public class FuncionarioJpa {
     @Column(nullable = false)
     private boolean ativo;
 
+    @Column(nullable = false)
+    private boolean excluido;
+
+    void excluir() {
+        excluido = true;
+        ativo = false;
+    }
+
     protected FuncionarioJpa() {
     }
 

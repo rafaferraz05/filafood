@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import br.edu.cesar.filafood.aplicacao.atendimento.funcionario.FuncionarioRepositorioAplicacao;
 import br.edu.cesar.filafood.dominio.atendimento.Funcionario;
+import br.edu.cesar.filafood.dominio.atendimento.RegraDeNegocioException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.TypedQuery;
@@ -24,7 +25,9 @@ class FuncionarioRepositorioJpa implements FuncionarioRepositorioAplicacao {
     @Override
     public List<Funcionario> daUnidade(UUID unidadeId) {
         return em.createQuery("""
-                select f from FuncionarioJpa f where f.unidadeId = :unidadeId order by lower(f.nome), f.id
+                select f from FuncionarioJpa f where f.unidadeId = :unidadeId and not f.excluido
+                  and exists (select 1 from UnidadeJpa u where u.id = f.unidadeId and not u.excluida)
+                order by lower(f.nome), f.id
                 """, FuncionarioJpa.class).setParameter("unidadeId", unidadeId)
                 .getResultList().stream().map(FuncionarioJpa::paraDominio).toList();
     }
@@ -46,9 +49,20 @@ class FuncionarioRepositorioJpa implements FuncionarioRepositorioAplicacao {
         em.merge(new FuncionarioJpa(funcionario));
     }
 
+    @Override
+    public void excluir(UUID unidadeId, UUID funcionarioId) {
+        var entidade = consulta(unidadeId, funcionarioId).setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getSingleResultOrNull();
+        if (entidade == null) {
+            throw new RegraDeNegocioException("funcionário não encontrado nesta unidade");
+        }
+        entidade.excluir();
+    }
+
     private TypedQuery<FuncionarioJpa> consulta(UUID unidadeId, UUID funcionarioId) {
         return em.createQuery("""
-                select f from FuncionarioJpa f where f.unidadeId = :unidadeId and f.id = :id
+                select f from FuncionarioJpa f where f.unidadeId = :unidadeId and f.id = :id and not f.excluido
+                  and exists (select 1 from UnidadeJpa u where u.id = f.unidadeId and not u.excluida)
                 """, FuncionarioJpa.class).setParameter("unidadeId", unidadeId).setParameter("id", funcionarioId);
     }
 }

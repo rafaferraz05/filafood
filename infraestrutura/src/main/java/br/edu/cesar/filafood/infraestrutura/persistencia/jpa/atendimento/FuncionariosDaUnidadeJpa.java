@@ -29,8 +29,10 @@ class FuncionariosDaUnidadeJpa implements FuncionariosDaUnidade {
                 return Optional.empty();
             }
             Funcionario funcionario = entidade.paraDominio();
+            var unidade = em.find(UnidadeJpa.class, UUID.fromString(funcionario.unidadeId()));
             return Optional.of(new FuncionarioDaUnidade(funcionario.id(), funcionario.unidadeId(),
-                    Funcao.valueOf(funcionario.funcao().toUpperCase(java.util.Locale.ROOT)), funcionario.ativo()));
+                    Funcao.valueOf(funcionario.funcao().toUpperCase(java.util.Locale.ROOT)),
+                    funcionario.ativo() && unidade != null && !unidade.excluida()));
         } catch (IllegalArgumentException invalido) {
             return Optional.empty();
         }

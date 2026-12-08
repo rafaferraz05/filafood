@@ -54,6 +54,23 @@ public class UnidadeServicoAplicacao {
         alterar(id, Unidade::retomar);
     }
 
+    @Transactional(readOnly = true)
+    public List<UnidadeResumo> listarParaHistorico() {
+        return unidades.listarParaHistorico().stream().map(UnidadeResumo::de).toList();
+    }
+
+    public void excluir(UUID id) {
+        bloquearCadastro(id);
+        if (unidades.temPedidosNaFila(id)) {
+            throw new RegraDeNegocioException("a unidade tem pedidos na fila");
+        }
+        unidades.excluir(id);
+    }
+
+    public void bloquearCadastro(UUID id) {
+        unidades.porIdParaAlterar(id).orElseThrow(UnidadeServicoAplicacao::naoEncontrada);
+    }
+
     private void alterar(UUID id, Consumer<Unidade> operacao) {
         Unidade unidade = unidades.porIdParaAlterar(id).orElseThrow(UnidadeServicoAplicacao::naoEncontrada);
         operacao.accept(unidade);

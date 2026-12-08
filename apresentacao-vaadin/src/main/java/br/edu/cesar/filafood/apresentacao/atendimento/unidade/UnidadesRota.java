@@ -91,6 +91,7 @@ public class UnidadesRota extends Div {
     private Div acoes(UnidadeResumo unidade) {
         Div acoes = new Div(Acao.link("Editar", () -> abrirFormulario(servico.obter(unidade.id()))));
         acoes.addClassName("acoes");
+        acoes.add(Acao.apagada("Excluir", () -> confirmarExclusao(unidade)));
         if (!unidade.ativa()) {
             acoes.add(Acao.link("Reativar", () -> executar(null, aviso,
                     () -> servico.reativar(unidade.id()), "Unidade reativada.")));
@@ -160,6 +161,16 @@ public class UnidadesRota extends Div {
         dialog.add(corpo);
         dialog.getFooter().add(Acao.claro("Voltar", dialog::close), Acao.primario("Confirmar pausa", () ->
                 executar(dialog, erro, () -> servico.pausar(unidade.id(), motivo.getValue()), "Recebimento pausado.")));
+        dialog.open();
+    }
+
+    private void confirmarExclusao(UnidadeResumo unidade) {
+        Dialog dialog = dialogo("Excluir unidade");
+        Paragraph erro = erroDoDialogo();
+        dialog.add(erro, new Paragraph("Excluir " + unidade.nome()
+                + "? A unidade e sua equipe saem das listas. O histórico de pedidos será preservado."));
+        dialog.getFooter().add(Acao.claro("Voltar", dialog::close), Acao.perigo("Confirmar exclusão", () ->
+                executar(dialog, erro, () -> servico.excluir(unidade.id()), "Unidade excluída.")));
         dialog.open();
     }
 

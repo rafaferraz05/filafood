@@ -97,7 +97,7 @@ public class DetalhePedidoRota extends Div implements HasUrlParameter<String> {
         if (pedido.motivoRecusa() != null && !pedido.motivoRecusa().isBlank()) {
             add(aviso(pedido.motivoRecusa()));
         }
-        String unidade = ExibicaoDoPedido.unidade(pedido.unidadeId(), unidades.listar());
+        String unidade = ExibicaoDoPedido.unidade(pedido.unidadeId(), unidades.listarParaHistorico());
         Tabela tabela = new Tabela("Produto", "Quantidade");
         tabela.addClassName("tabela-rolavel");
         for (PedidoDoCliente.Item item : pedido.itens()) {
