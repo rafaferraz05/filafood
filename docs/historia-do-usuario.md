@@ -30,6 +30,9 @@ montagem, envio e cancelamento. Algumas histórias isoladas são consulta dentro
 | 9 | Gestor acompanha necessidades de compra e seleciona fornecedor | F7 — Compras |
 | 10 | Gestor formaliza a compra e registra recebimento de insumos | F7 — Compras |
 | 11 | Cliente aplica cupom e confere o total do pedido | Abner (Funcionalidade 10) |
+| 12 | Cliente retira o pedido com senha na unidade | Felipe (Funcionalidade 14) |
+| 13 | Cliente avalia o pedido concluído | Felipe (Funcionalidade 12) |
+| 14 | Gestor acompanha as vendas e guarda relatórios | Felipe (Funcionalidade 13) |
 
 A etapa 2 é a fila de preparo da F11: o pedido chega com prazo prometido, espera na fila e é preparado
 estação por estação até a conclusão. A etapa 11 acontece dentro da etapa 1, no momento do envio. Rafael também mantém
@@ -305,3 +308,63 @@ que é mais urgente e avisa o gestor quando o atraso passa do tolerável.
 | CZ-06 | Como gestor da unidade, quero ver os pedidos atrasados e receber um alerta quando o atraso passar de 15 minutos, com a estação mais carregada, para agir onde está o gargalo. | gestor da unidade | F11 RN 6 | 2 |
 
 **Protótipos:** [Estações](prototipos/preparo/estacoes.html), [Preparo dos produtos](prototipos/preparo/produtos.html), [Fila de preparo](prototipos/preparo/fila.html) e [Painel do gestor](prototipos/preparo/painel.html). Ver o [mapa de estados](prototipos/CUPOM-E-PREPARO.md).
+
+# 14. Mapa da Funcionalidade 12: Avaliação do pedido
+
+| Épico (backbone) | Entrega 1 | Entrega 2 |
+| --- | --- | --- |
+| **Avaliar o pedido** | AV-01 Pedido concluído · AV-02 Nota · AV-03 Uma por pedido · AV-04 Comentário | AV-05 Unidade e produtos |
+| **Consultar as avaliações** | | AV-06 Consulta da unidade |
+
+## 14.1 Catálogo da Funcionalidade 12
+
+| ID | História | Ator | Regra |
+| --- | --- | --- | --- |
+| AV-01 | Como cliente, quero avaliar um pedido meu que já foi concluído, para dizer como foi a experiência. | cliente | F12 RN 1 |
+| AV-02 | Como cliente, quero dar uma nota de 1 a 5, para resumir minha opinião. | cliente | F12 RN 2 |
+| AV-03 | Como cliente, quero que o pedido tenha uma só avaliação e poder revê-la, para não duplicar nem perder o que escrevi. | cliente | F12 RN 3 |
+| AV-04 | Como cliente, quero escrever um comentário opcional de até 500 caracteres, para explicar a nota. | cliente | F12 RN 4 |
+| AV-05 | Como cliente, quero que a avaliação fique ligada à unidade e aos produtos do pedido, sem precisar escolhê-los. | sistema | F12 RN 5 |
+| AV-06 | Como gestor da unidade, quero ver a média, a distribuição das notas e os comentários, com filtro por produto e sem identificar o cliente, para saber o que melhorar. | gestor da unidade | F12 RN 6 |
+
+**Protótipos:** [Avaliação do pedido](prototipos/avaliacao/avaliacao.html).
+
+# 15. Mapa da Funcionalidade 13: Painel de vendas e relatórios salvos
+
+| Épico (backbone) | Entrega 1 | Entrega 2 |
+| --- | --- | --- |
+| **Ver as vendas** | VE-01 Período e filtros · VE-02 Indicadores | VE-03 Comparação · VE-04 Ranking · VE-05 Dia da semana |
+| **Guardar relatórios** | | VE-06 Salvar · VE-07 Listar, abrir e excluir |
+
+## 15.1 Catálogo da Funcionalidade 13
+
+| ID | História | Ator | Regra |
+| --- | --- | --- | --- |
+| VE-01 | Como gestor da unidade, quero escolher o período, a modalidade e o tamanho do ranking, para ver só o que me interessa. | gestor da unidade | F13 RN 1 |
+| VE-02 | Como gestor da unidade, quero ver pedidos, receita líquida, ticket médio, itens e descontos do período. | gestor da unidade | F13 RN 2 |
+| VE-03 | Como gestor da unidade, quero comparar com o período anterior, para saber se as vendas subiram ou caíram. | gestor da unidade | F13 RN 3 |
+| VE-04 | Como gestor da unidade, quero o ranking de produtos com a participação de cada um, para ver o que mais vende. | gestor da unidade | F13 RN 4 |
+| VE-05 | Como gestor da unidade, quero a média de vendas por dia da semana e o melhor dia, para planejar a equipe. | gestor da unidade | F13 RN 5 |
+| VE-06 | Como gestor da unidade, quero salvar o painel como relatório com nome, para consultá-lo depois como estava. | gestor da unidade | F13 RN 6 |
+| VE-07 | Como gestor da unidade, quero listar, abrir e excluir os relatórios salvos. | gestor da unidade | F13 RN 7 |
+
+**Protótipos:** [Painel de vendas](prototipos/vendas/painel.html) e [Relatórios de vendas](prototipos/vendas/relatorios.html).
+
+# 16. Mapa da Funcionalidade 14: Retirada do pedido com senha
+
+| Épico (backbone) | Entrega 1 | Entrega 2 |
+| --- | --- | --- |
+| **Chamar o cliente** | RE-01 Senha · RE-02 Lista de chamada | |
+| **Entregar ou remover** | RE-03 Entregar produto | RE-04 Prazo de retirada · RE-05 Remover produto |
+
+## 16.1 Catálogo da Funcionalidade 14
+
+| ID | História | Ator | Regra |
+| --- | --- | --- | --- |
+| RE-01 | Como cliente, quero receber uma senha ao enviar um pedido de retirada, para ser chamado na unidade. | sistema | F14 RN 1 |
+| RE-02 | Como atendente, quero ver a lista de chamada com os pedidos prontos, do mais antigo para o mais recente. | atendente | F14 RN 2 |
+| RE-03 | Como atendente, quero informar a senha e clicar em Entregar produto, para registrar a retirada. | atendente | F14 RN 3 |
+| RE-04 | Como atendente, quero ver quais pedidos passaram de 30 minutos sem retirada, sem que nada seja cancelado. | atendente | F14 RN 4 |
+| RE-05 | Como atendente, quero clicar em Remover produto para tirar da lista o pedido que não será retirado. | atendente | F14 RN 5 |
+
+**Protótipos:** [Retirada de pedidos](prototipos/retirada/retirada.html) e [Meu pedido com senha](prototipos/retirada/meu-pedido-senha.html).

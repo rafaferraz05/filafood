@@ -160,3 +160,35 @@ A IA apontou pontos que não eram da frente E e não os alterou: o comentário d
 ### 11. Frentes A a D
 
 Cada responsável acrescenta aqui, no mesmo formato acima (pedido feito à IA, sugestão recebida, decisão e justificativa), os usos de IA da própria frente. Uma frente que não usou IA registra isso em uma linha.
+
+## Parte 2 (Felipe: F12, F13 e F14)
+
+Esta seção registra o uso de IA nas funcionalidades de Felipe: avaliação do pedido (F12), painel de vendas e relatórios salvos (F13) e retirada com senha (F14).
+
+### 1. Escolha e delimitação
+
+**Pedido feito à IA:** transformar as três funcionalidades aprovadas com o professor em regras de negócio testáveis, reaproveitando o vocabulário e as fronteiras do projeto.
+
+**Sugestão recebida:** seis regras para a avaliação, sete para o painel e cinco para a retirada.
+
+**Decisão:** a curva ABC foi retirada por orientação do professor, e o ranking passou a mostrar a participação de cada produto. A retirada ganhou os botões Entregar produto e Remover produto. O pagamento foi recusado por estar fora do escopo.
+
+### 2. Domínio e BDD
+
+**Pedido feito à IA:** escrever os módulos de domínio puros e os cenários em português com as mensagens exatas.
+
+**Sugestão recebida:** um módulo por funcionalidade, sem Spring, JPA ou Vaadin, com portas para ler o pedido e os funcionários.
+
+**Decisão:** aceita. Felipe subiu cada módulo em um commit próprio. Os testes de Cucumber foram conferidos por um executor mínimo, pois as dependências do Maven não estavam disponíveis para a IA.
+
+### 3. Integração com os colegas
+
+**Pedido feito à IA:** ligar as telas às funcionalidades de Rafael, Gabriel e Abner sem alterar os domínios deles.
+
+**Sugestão recebida:** emitir a senha no envio do pedido de retirada, marcar pronto no gancho de conclusão do preparo, mostrar a ação Avaliar em Meus pedidos e ler os pedidos concluídos por uma porta JPA.
+
+**Decisão:** aceita. A modalidade já existia na F10, então nenhuma alteração foi feita no pedido.
+
+### 4. O que a IA não pôde verificar
+
+A IA não compilou as telas Vaadin, os adaptadores JPA nem a composição em `VaadinAplicacao`, e não escreveu testes de aplicação. Felipe deve rodar `mvnw test` e a aplicação e corrigir o que aparecer. A numeração F12 a F14 é provisória.

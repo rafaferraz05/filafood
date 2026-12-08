@@ -8,6 +8,10 @@
 > F8 (fidelidade) e F9 (refeições recorrentes), de Vitor Veloso, existem por enquanto só como protótipos em
 > `docs/prototipos/fidelidade` e `docs/prototipos/recorrencia`, sem seção neste documento; por isso o sumário salta de F7 para F10.
 >
+> Felipe: F12 (média), F13 (média/alta) e F14 (baixa). No formulário individual, F12/F13/F14 correspondem às
+> funcionalidades 1/2/3 aprovadas com o professor: Avaliação do pedido, Painel de vendas e relatórios salvos e
+> Retirada do pedido com senha.
+>
 > O vocabulário segue `docs/dominio.md`. Este é o nível tático do DDD.
 
 ## Sumário
@@ -23,6 +27,9 @@
 | 7 | [Compra de insumos por fornecedor](#funcionalidade-7-alta) | alta | 6 |
 | 10 | [Pedido com cupom de desconto e cálculo do total](#funcionalidade-10-alta) | alta | 6 |
 | 11 | [Fila de preparo na cozinha e prazo prometido](#funcionalidade-11-alta) | alta | 6 |
+| 12 | [Avaliação do pedido](#funcionalidade-12-média) | média | 6 |
+| 13 | [Painel de vendas e relatórios salvos](#funcionalidade-13-média-alta) | média/alta | 7 |
+| 14 | [Retirada do pedido com senha](#funcionalidade-14-baixa) | baixa | 5 |
 
 ---
 
@@ -700,3 +707,208 @@ duas trabalham sobre o mesmo pedido da F4, conforme o
   fila de despacho da F2.
 - Sem geocodificação, a coordenada da entrega é o centro da zona com o nome da região. Região sem zona de
   mesmo nome segue sem taxa estimada, e a taxa é a gravada no despacho.
+
+---
+
+# Funcionalidade 12 (média)
+
+**Responsável: Felipe.** Corresponde à Funcionalidade 1 do formulário individual.
+
+| Título | Avaliação do pedido |
+| --- | --- |
+| Descrição | O cliente avalia um pedido concluído com uma nota de 1 a 5 e um comentário opcional. A avaliação fica ligada ao pedido, à unidade e aos produtos comprados. O gestor consulta a média, a distribuição das notas e os comentários da unidade, com filtro por produto, sem ver quem avaliou. |
+| Entidades envolvidas | Avaliação: id, pedido, cliente, unidade, produtos, nota, comentário e data e hora do registro. Pedido (consulta, F4): estado, cliente, unidade e itens. |
+| Complexidade | média: cada regra cruza a avaliação com o estado do pedido e com os dados do atendimento, e a consulta agrega muitas avaliações. |
+
+### RN 1: Pedido concluído e do próprio cliente
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Só um pedido no estado concluído pode ser avaliado, e só o cliente que fez o pedido pode avaliá-lo. A recusa traz a mensagem "só pedidos concluídos podem ser avaliados" ou "só o cliente do pedido pode avaliá-lo". Pedido que não existe recebe "pedido não encontrado". |
+| Consultas | estado, cliente e unidade do pedido (F4). |
+| Complexidade | média |
+
+### RN 2: Nota de 1 a 5
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | A nota é um número inteiro de 1 a 5, obrigatório. Nota em branco recebe "informe a nota de 1 a 5"; nota fora do intervalo, decimal ou com texto recebe "a nota deve ser um número inteiro de 1 a 5". |
+| Consultas | nenhuma consulta adicional. |
+| Complexidade | baixa |
+
+### RN 3: Uma avaliação por pedido
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Cada pedido tem no máximo uma avaliação. A segunda tentativa é recusada com "este pedido já foi avaliado", e a primeira avaliação não muda. O cliente pode rever a avaliação feita. |
+| Consultas | avaliação já registrada do pedido. |
+| Complexidade | média |
+
+### RN 4: Comentário opcional
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O comentário é opcional. Se informado, tem no máximo 500 caracteres e não pode conter só espaços: "o comentário deve ter no máximo 500 caracteres" e "o comentário não pode conter apenas espaços". O comentário de exatamente 500 caracteres é aceito. |
+| Consultas | nenhuma consulta adicional. |
+| Complexidade | baixa |
+
+### RN 5: Unidade e produtos vêm do pedido
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | A avaliação guarda a unidade e os produtos do pedido no momento do registro, com a data e a hora. O cliente não escolhe a que unidade ou produto a avaliação se refere. |
+| Consultas | unidade e itens do pedido (F4). |
+| Complexidade | média |
+
+### RN 6: Consulta da unidade
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O gestor vê, para a unidade, o total de avaliações, a média (uma casa decimal, metade para cima; sem avaliações não há média), a distribuição por nota e os comentários, do mais recente para o mais antigo. Pode filtrar por produto. A consulta é anônima: não mostra cliente nem pedido. |
+| Consultas | avaliações da unidade; nome dos produtos (F6). |
+| Complexidade | alta |
+
+**Histórias:** AV-01 a AV-06. **BDD:** [avaliacao.feature](../dominio-avaliacao/src/test/resources/br/edu/cesar/filafood/dominio/avaliacao/avaliacao.feature).
+**Protótipos:** [Avaliação do pedido](prototipos/avaliacao/avaliacao.html): meus pedidos com a ação Avaliar, formulário, nota inválida, comentário longo, só espaços, pedido não concluído, já avaliado, registrada, consulta da unidade com filtro por produto e sem avaliações.
+
+---
+
+# Funcionalidade 13 (média/alta)
+
+**Responsável: Felipe.** Corresponde à Funcionalidade 2 do formulário individual. A curva ABC saiu do
+escopo por orientação do professor: o ranking mostra a participação de cada produto, sem classes.
+
+| Título | Painel de vendas e relatórios salvos |
+| --- | --- |
+| Descrição | O gestor da unidade escolhe um período e, se quiser, a modalidade, e vê os indicadores de vendas, a comparação com o período anterior, o ranking de produtos por participação e a média de vendas por dia da semana. Pode salvar o painel como relatório com nome, listar, abrir e excluir os relatórios salvos. |
+| Entidades envolvidas | Pedido (consulta, F4 e F10): estado, data de conclusão, modalidade, desconto e itens com o preço gravado. Funcionário (consulta, F5): função e unidade. Relatório de vendas: id, unidade, gestor, nome, período, modalidade, indicadores, ranking e data e hora. Configuração do relatório: unidade e quantidade do ranking. |
+| Complexidade | média/alta: agrega os pedidos concluídos em quatro visões, compara dois períodos e grava uma fotografia que não muda depois. |
+
+### RN 1: Acesso, período, modalidade e configuração
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Só o gestor ativo da unidade consulta o painel, e só a própria unidade: quem não é gestor, ou foi desativado, recebe "só o gestor da unidade pode consultar o relatório de vendas". O período exige as duas datas ("informe as datas do período"), a final não anterior à inicial, nenhuma data futura e no máximo 366 dias. A modalidade (entrega, retirada ou todas) é um filtro opcional. A quantidade de produtos do ranking é uma configuração da unidade, de 1 a 50, com padrão 10: "a quantidade do ranking deve ficar entre 1 e 50". |
+| Consultas | função e unidade do funcionário (F5). |
+| Complexidade | média |
+
+### RN 2: Indicadores do período
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Contam os pedidos concluídos no período, pela data de conclusão. Pedido cancelado depois de concluído não entra. Os indicadores são: pedidos, receita líquida (subtotal menos desconto, sem a taxa de entrega), ticket médio (receita líquida por pedido, ao centavo, metade para cima; sem pedidos aparece "sem vendas"), itens vendidos e descontos. |
+| Consultas | pedidos concluídos da unidade, com desconto e itens (F4 e F10). |
+| Complexidade | alta |
+
+### RN 3: Comparação com o período anterior
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O período anterior tem a mesma duração e termina no dia anterior ao início do período escolhido. Para pedidos, receita líquida e ticket médio, o painel mostra o valor de cada período e a variação percentual, com uma casa decimal, metade para cima. Se o período anterior não teve vendas, a variação aparece como "sem base de comparação". |
+| Consultas | pedidos concluídos do período anterior. |
+| Complexidade | alta |
+
+### RN 4: Ranking de produtos por participação
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Os produtos são ordenados pela receita bruta (quantidade vezes o preço gravado no pedido). Em empate, vence a maior quantidade e depois o nome. O ranking mostra os N primeiros, conforme a configuração, mas a participação de cada produto (percentual da receita bruta, uma casa decimal) usa a receita de todos os produtos. Sem vendas, o ranking fica vazio. |
+| Consultas | itens dos pedidos concluídos (preço gravado, F10). |
+| Complexidade | alta |
+
+### RN 5: Vendas por dia da semana
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Para cada dia da semana, de domingo a sábado, o painel mostra quantas vezes o dia ocorreu no período, a receita líquida e a média por ocorrência, contando os dias sem venda. O melhor dia é o de maior média; em empate vence o que vem primeiro na semana. Dia que não ocorre no período não entra no destaque, e sem vendas não há melhor dia. |
+| Consultas | pedidos concluídos do período. |
+| Complexidade | média |
+
+### RN 6: Salvar o relatório
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O gestor salva o painel gerado com um nome de 3 a 60 caracteres, sem ser só espaços. O nome é único na unidade, sem diferenciar maiúsculas de minúsculas, e outra unidade pode usar o mesmo nome. A unidade guarda no máximo 30 relatórios. Relatório sem pedidos no período não pode ser salvo. O relatório guarda os indicadores e o ranking como estavam: pedidos concluídos depois não o alteram. |
+| Consultas | relatórios da unidade, para a unicidade e o limite. |
+| Complexidade | alta |
+
+### RN 7: Listar, abrir e excluir relatórios
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O gestor lista os relatórios da própria unidade, do mais recente para o mais antigo, abre um deles para ver os números gravados e pode excluí-lo. Excluir apaga só o relatório e seus itens gravados, nunca pedidos ou produtos. Quem não é gestor não lista, abre nem exclui; relatório de outra unidade recebe "relatório não encontrado". |
+| Consultas | relatórios da unidade. |
+| Complexidade | média |
+
+**Histórias:** VE-01 a VE-07. **BDD:** [painel-de-vendas.feature](../dominio-vendas/src/test/resources/br/edu/cesar/filafood/dominio/vendas/painel-de-vendas.feature).
+**Protótipos:** [Painel de vendas](prototipos/vendas/painel.html): com dados, só retirada, sem vendas, período inválido, configuração do ranking, salvar, nome inválido, nome repetido e salvo; [Relatórios de vendas](prototipos/vendas/relatorios.html): lista, vazia, relatório aberto, excluir e excluído.
+
+---
+
+# Funcionalidade 14 (baixa)
+
+**Responsável: Felipe.** Corresponde à Funcionalidade 3 do formulário individual. Os botões desta
+funcionalidade são "Entregar produto" e "Remover produto".
+
+| Título | Retirada do pedido com senha |
+| --- | --- |
+| Descrição | O pedido de retirada recebe uma senha no envio. Quando o preparo termina, ele entra na lista de chamada da unidade. O atendente confere a senha do cliente e entrega o produto, ou remove da lista o pedido que não será retirado. O pedido que passa de 30 minutos pronto é sinalizado como não retirado. |
+| Entidades envolvidas | Retirada: id, pedido, unidade, dia, senha, estado, horários e funcionário. Pedido (consulta, F4 e F10): modalidade, estado e cliente. |
+| Complexidade | baixa: regras sobre os atributos da própria Retirada. A conclusão do pedido vem da F11. |
+
+### RN 1: Senha do pedido de retirada
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Só o pedido de retirada recebe senha ("só pedido de retirada recebe senha"). A senha é sequencial por unidade e por dia, de 001 a 999, e recomeça a cada dia. Repetir a emissão para o mesmo pedido devolve a mesma senha. Passando de 999, "as senhas do dia acabaram". |
+| Consultas | modalidade do pedido (F10); última senha da unidade no dia. |
+| Complexidade | baixa |
+
+### RN 2: Lista de chamada
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | Quando o preparo conclui o pedido (F11), a retirada passa de "aguardando preparo" para "aguardando retirada" e entra na lista de chamada da unidade, do mais antigo para o mais recente. Pedido em preparo não aparece. Marcar pronto de novo é recusado com "o pedido não está aguardando preparo". |
+| Consultas | estado do preparo (F11); retiradas da unidade. |
+| Complexidade | baixa |
+
+### RN 3: Entregar produto
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O atendente informa a senha e a entrega registra o funcionário e a hora. A senha vale sem zeros à esquerda ("1" é a senha 001). Senha desconhecida, de outra unidade, ainda em preparo ou já entregue recebe "a senha NNN não está aguardando retirada". Senha em branco recebe "informe a senha do pedido", e texto ou número fora de 1 a 999 recebe "a senha deve conter apenas números". A entrega exige o funcionário: "informe o funcionário que entrega o pedido". |
+| Consultas | retiradas aguardando na unidade. |
+| Complexidade | baixa |
+
+### RN 4: Prazo de retirada
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O pedido aguardando retirada há 30 minutos ou mais é sinalizado como não retirado. A sinalização é só um aviso: o estado não muda, nada é cancelado automaticamente, e o pedido continua na lista e pode ser entregue. |
+| Consultas | horário em que o pedido ficou pronto. |
+| Complexidade | baixa |
+
+### RN 5: Remover produto da lista
+
+| Campo | Conteúdo |
+| --- | --- |
+| Descrição | O atendente remove da lista um pedido aguardando retirada, inclusive o não retirado, informando a senha. O pedido removido não pode mais ser entregue por essa senha, e o pedido já entregue não pode ser removido ("só pedido aguardando retirada pode ser removido da lista"). A remoção exige o funcionário: "informe o funcionário que remove o pedido". |
+| Consultas | retiradas aguardando na unidade. |
+| Complexidade | baixa |
+
+**Histórias:** RE-01 a RE-05. **BDD:** [retirada.feature](../dominio-retirada/src/test/resources/br/edu/cesar/filafood/dominio/retirada/retirada.feature).
+**Protótipos:** [Retirada de pedidos](prototipos/retirada/retirada.html): lista de chamada, sem pedidos, entregue, senha não encontrada, senha inválida, confirmação de remoção e removida; [Meu pedido com senha](prototipos/retirada/meu-pedido-senha.html): em preparo e pronto para retirar.
+
+## Integração da F12, da F13 e da F14
+
+As três funcionalidades usam o pedido da F4, a modalidade e os valores da F10, o preparo da F11 e o cadastro
+de funcionários da F5, sem alterar nenhum deles. Cada contexto lê esses fatos por uma porta:
+
+- **F12:** `PedidoDaAvaliacao` lê o pedido (concluído, cliente, unidade e produtos). Em **Meus pedidos** e no
+  **Detalhe do pedido** o pedido concluído ganha a ação Avaliar pedido, que vira Ver avaliação depois do envio.
+- **F13:** `PedidosContados` lê os pedidos concluídos da unidade, com o desconto e o preço gravado de cada
+  item, pelo dia em que entraram em concluído; `FuncionariosDaUnidade` confirma que quem consulta é gestor
+  ativo. O dia usa o fuso de Recife.
+- **F14:** o envio de um pedido de retirada em **Meu pedido** emite a senha; a conclusão do preparo (F11) a
+  coloca na lista de chamada; **Meus pedidos** e o **Detalhe do pedido** mostram a senha ao cliente. O pedido
+  de retirada continua sem entrega, como a F10 já decide.

@@ -6,7 +6,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const proto = path.join(root, 'docs/prototipos');
 const walk = dir => fs.readdirSync(dir, {withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(path.join(dir,e.name)) : [path.join(dir,e.name)]);
 const htmls = walk(proto).filter(p => p.endsWith('.html'));
-const pastasNovas = ['atendimento', 'cardapio', 'compras', 'fidelidade', 'recorrencia', 'cupom', 'preparo'].map(nome => path.join('prototipos', nome) + path.sep);
+const pastasNovas = ['atendimento', 'cardapio', 'compras', 'fidelidade', 'recorrencia', 'cupom', 'preparo', 'avaliacao', 'retirada', 'vendas'].map(nome => path.join('prototipos', nome) + path.sep);
 const novos = htmls.filter(p => pastasNovas.some(pasta => p.includes(pasta)));
 const erros = [];
 let marcadoresAntigos = 0, cenarios = 0, especificacoes = 0;
