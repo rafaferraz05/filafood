@@ -34,6 +34,7 @@ test('F14: acompanha a senha no histórico e confirma a retirada após o preparo
   await page.goto('/preparo');
   await page.locator('#seletor-pedido-preparo').click();
   await page.getByRole('option', { name: new RegExp(numero) }).click();
+  await expect(page.getByText(`Itens do pedido ${numero}`, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Iniciar preparo e dar baixa' }).click();
   await expect(page.getByText('Preparo iniciado e insumos baixados.')).toBeVisible();
   await page.getByRole('button', { name: 'Concluir preparo' }).click();
