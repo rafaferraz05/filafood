@@ -9,6 +9,7 @@ public class Pedido {
     private final String id, clienteId;
     private String nomeCliente = "", endereco = "", regiao = "", unidadeId = "", motivoRecusa = "";
     private EstadoDoPedido estado = EstadoDoPedido.RASCUNHO;
+    private boolean retirada;
     private final Map<String, ItemDoPedido> itens = new LinkedHashMap<>();
 
     public Pedido(String id, String clienteId) {
@@ -21,6 +22,12 @@ public class Pedido {
         this.nomeCliente = nome == null ? "" : nome.strip();
         this.endereco = endereco == null ? "" : endereco.strip();
         this.regiao = regiao == null ? "" : regiao.strip();
+    }
+
+    /** Retirada na unidade (F10 RN 2): o pedido não precisa de endereço de entrega. */
+    public synchronized void escolherRetirada(boolean retirada) {
+        exigirRascunho();
+        this.retirada = retirada;
     }
 
     /** Um produto ocupa uma linha; adicionar de novo soma à quantidade existente. */
@@ -48,7 +55,7 @@ public class Pedido {
     public synchronized void validarParaEnvio() {
         exigirRascunho();
         Dados.obrigatorio(nomeCliente, "informe o nome do cliente");
-        Dados.obrigatorio(endereco, "informe o endereço de entrega");
+        if (!retirada) Dados.obrigatorio(endereco, "informe o endereço de entrega");
         Dados.obrigatorio(regiao, "informe a região de entrega");
         if (itens.isEmpty()) throw new RegraDeNegocioException("adicione pelo menos um item");
     }
@@ -112,6 +119,7 @@ public class Pedido {
     public synchronized String nomeCliente() { return nomeCliente; }
     public synchronized String endereco() { return endereco; }
     public synchronized String regiao() { return regiao; }
+    public synchronized boolean retirada() { return retirada; }
     public synchronized String unidadeId() { return unidadeId; }
     public synchronized String motivoRecusa() { return motivoRecusa; }
     public synchronized EstadoDoPedido estado() { return estado; }

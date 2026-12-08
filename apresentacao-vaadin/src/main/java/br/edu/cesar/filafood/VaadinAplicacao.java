@@ -2,10 +2,39 @@ package br.edu.cesar.filafood;
 
 import static org.springframework.boot.SpringApplication.run;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeRepositorioAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.CentroDaZonaDaRegiao;
+import br.edu.cesar.filafood.aplicacao.cupom.CoordenadaDaRegiao;
+import br.edu.cesar.filafood.aplicacao.cupom.CupomServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomRepositorio;
+import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.PedidosDaUnidadeServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.PreparoQueLiberaOCupom;
+import br.edu.cesar.filafood.aplicacao.preparo.ConfiguracaoServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.preparo.EstacaoServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.preparo.FilaDePreparoServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.preparo.PainelDoGestorServicoAplicacao;
+import br.edu.cesar.filafood.dominio.cardapio.ProdutosDoCardapio;
+import br.edu.cesar.filafood.dominio.cupom.cupom.CupomRepositorio;
+import br.edu.cesar.filafood.dominio.cupom.cupom.CupomServico;
+import br.edu.cesar.filafood.dominio.cupom.uso.AplicacaoDoCupom;
+import br.edu.cesar.filafood.dominio.cupom.uso.UsoDoCupomRepositorio;
+import br.edu.cesar.filafood.dominio.preparo.atraso.AlertaRepositorio;
+import br.edu.cesar.filafood.dominio.preparo.atraso.VigilanciaDeAtraso;
+import br.edu.cesar.filafood.dominio.preparo.configuracao.ConfiguracaoRepositorio;
+import br.edu.cesar.filafood.dominio.preparo.configuracao.ConfiguracaoServico;
+import br.edu.cesar.filafood.dominio.preparo.estacao.EstacaoRepositorio;
+import br.edu.cesar.filafood.dominio.preparo.estacao.EstacaoServico;
+import br.edu.cesar.filafood.dominio.preparo.fila.PedidoNaCozinhaRepositorio;
+import br.edu.cesar.filafood.dominio.preparo.prazo.RecebimentoNaCozinha;
 
 import br.edu.cesar.filafood.aplicacao.entrega.despacho.DespachoServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.entrega.entrega.EntregaServicoAplicacao;
@@ -51,7 +80,14 @@ import br.edu.cesar.filafood.aplicacao.entrega.evento.BarramentoDeEventosSimples
  * neste arquivo.
  */
 @SpringBootApplication
+@EnableScheduling
 public class VaadinAplicacao {
+
+    /**
+     * Relógio das F10 e F11, no fuso das unidades: prazos, validade do cupom e o dia dos pedidos. Não é
+     * um bean para não mudar o construtor que o Spring escolhe nos serviços de outras funcionalidades.
+     */
+    static final Clock RELOGIO = Clock.system(ZoneId.of("America/Recife"));
 
     @Bean
     public InsumoServico insumoServico(InsumoRepositorio repositorio) {
@@ -97,17 +133,22 @@ public class VaadinAplicacao {
         return new DevolucaoDoPreparoServicoAplicacao(insumos, pedidos);
     }
 
+    /**
+     * O preparo da F1 é registrado já com a consequência da F10 RN 6: recusa da baixa e cancelamento
+     * com devolução liberam o uso do cupom ({@link PreparoQueLiberaOCupom}).
+     */
     @Bean
     public PreparoServicoAplicacao preparoServicoAplicacao(PedidoRepositorioAplicacao pedidos,
             FichaTecnicaRepositorio fichas, ProdutoRepositorioAplicacao catalogo,
             BaixaDoPreparoServicoAplicacao baixa, DevolucaoDoPreparoServicoAplicacao devolucao,
-            DespachoServicoAplicacao despacho, PedidoDaEntregaRepositorioAplicacao pedidosDaEntrega) {
-        return new PreparoServicoAplicacao(pedidos, fichas, catalogo, baixa, devolucao,
+            DespachoServicoAplicacao despacho, PedidoDaEntregaRepositorioAplicacao pedidosDaEntrega,
+            AplicacaoDoCupom cupons) {
+        return new PreparoQueLiberaOCupom(pedidos, fichas, catalogo, baixa, devolucao,
                 pedidoId -> {
                     if (pedidosDaEntrega.podeCriarEntregaAoConcluir(pedidoId)) {
                         despacho.criarEntregaDoPedido(pedidoId);
                     }
-                });
+                }, cupons, RELOGIO);
     }
 
     // ----- F2: entrega --------------------------------------------------------------------
@@ -176,6 +217,91 @@ public class VaadinAplicacao {
             EntregadorRepositorio entregadores, PedidoDaEntregaRepositorioAplicacao pedidos,
             PublicadorDeEventos eventos) {
         return new EntregaServicoAplicacao(entregas, entregadores, pedidos, eventos);
+    }
+
+    // ----- F10: pedido com cupom de desconto e cálculo do total -----------------------------
+
+    @Bean
+    public CupomServico cupomServico(CupomRepositorio cupons) {
+        return new CupomServico(cupons);
+    }
+
+    @Bean
+    public AplicacaoDoCupom aplicacaoDoCupom(CupomRepositorio cupons, UsoDoCupomRepositorio usos) {
+        return new AplicacaoDoCupom(cupons, usos);
+    }
+
+    @Bean
+    public CupomServicoAplicacao cupomServicoAplicacao(CupomServico cupons, UsoDoCupomRepositorio usos,
+            UnidadeRepositorioAplicacao unidades) {
+        return new CupomServicoAplicacao(cupons, usos, unidades, RELOGIO);
+    }
+
+    @Bean
+    public CoordenadaDaRegiao coordenadaDaRegiao(UnidadeRepositorioAplicacao unidades, ZonaDeEntregaRepositorio zonas) {
+        return new CentroDaZonaDaRegiao(unidades, zonas);
+    }
+
+    @Bean
+    public PedidoComCupomServicoAplicacao pedidoComCupomServicoAplicacao(ProdutosDoCardapio produtos,
+            FichaTecnicaRepositorio fichas, ConfiguracaoRepositorio configuracoes, ZonaDeEntregaRepositorio zonas,
+            EscolhaDaZona escolhaDaZona, PoliticaDeTaxa politicaDeTaxa, CoordenadaDaRegiao coordenadas,
+            AplicacaoDoCupom cupons, PedidoComCupomRepositorio pedidos, RecebimentoNaCozinha cozinha,
+            PedidoNaCozinhaRepositorio pedidosNaCozinha, EntregaRepositorio entregas) {
+        return new PedidoComCupomServicoAplicacao(produtos, fichas, configuracoes, zonas, escolhaDaZona, politicaDeTaxa,
+                coordenadas, cupons, pedidos, cozinha, pedidosNaCozinha, entregas, RELOGIO);
+    }
+
+    @Bean
+    public PedidosDaUnidadeServicoAplicacao pedidosDaUnidadeServicoAplicacao(PedidoComCupomRepositorio pedidos,
+            PedidoComCupomServicoAplicacao detalhes, PreparoServicoAplicacao preparo, AplicacaoDoCupom cupons) {
+        return new PedidosDaUnidadeServicoAplicacao(pedidos, detalhes, preparo, cupons, RELOGIO);
+    }
+
+    // ----- F11: fila de preparo na cozinha e prazo prometido -------------------------------
+
+    @Bean
+    public EstacaoServico estacaoServico(EstacaoRepositorio estacoes, PedidoNaCozinhaRepositorio pedidos) {
+        return new EstacaoServico(estacoes, pedidos);
+    }
+
+    @Bean
+    public ConfiguracaoServico configuracaoServico(ConfiguracaoRepositorio configuracoes, EstacaoRepositorio estacoes) {
+        return new ConfiguracaoServico(configuracoes, estacoes);
+    }
+
+    @Bean
+    public RecebimentoNaCozinha recebimentoNaCozinha(ConfiguracaoRepositorio configuracoes, EstacaoRepositorio estacoes,
+            PedidoNaCozinhaRepositorio pedidos) {
+        return new RecebimentoNaCozinha(configuracoes, estacoes, pedidos);
+    }
+
+    @Bean
+    public VigilanciaDeAtraso vigilanciaDeAtraso(AlertaRepositorio alertas) {
+        return new VigilanciaDeAtraso(alertas);
+    }
+
+    @Bean
+    public EstacaoServicoAplicacao estacaoServicoAplicacao(EstacaoServico estacoes, PedidoNaCozinhaRepositorio pedidos) {
+        return new EstacaoServicoAplicacao(estacoes, pedidos);
+    }
+
+    @Bean
+    public ConfiguracaoServicoAplicacao configuracaoServicoAplicacao(ConfiguracaoServico configuracoes,
+            EstacaoRepositorio estacoes, ProdutosDoCardapio produtos, FichaTecnicaRepositorio fichas) {
+        return new ConfiguracaoServicoAplicacao(configuracoes, estacoes, produtos, fichas);
+    }
+
+    @Bean
+    public PainelDoGestorServicoAplicacao painelDoGestorServicoAplicacao(PedidoNaCozinhaRepositorio pedidos,
+            EstacaoRepositorio estacoes, AlertaRepositorio alertas, VigilanciaDeAtraso vigilancia) {
+        return new PainelDoGestorServicoAplicacao(pedidos, estacoes, alertas, vigilancia, RELOGIO);
+    }
+
+    @Bean
+    public FilaDePreparoServicoAplicacao filaDePreparoServicoAplicacao(PedidoNaCozinhaRepositorio pedidos,
+            PreparoServicoAplicacao preparo, PainelDoGestorServicoAplicacao painel) {
+        return new FilaDePreparoServicoAplicacao(pedidos, preparo, painel, RELOGIO);
     }
 
     public static void main(String[] args) {

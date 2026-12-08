@@ -40,6 +40,14 @@
       <groupId>br.edu.cesar.filafood</groupId>
       <artifactId>dominio-atendimento</artifactId>
     </dependency>
+    <dependency>
+      <groupId>br.edu.cesar.filafood</groupId>
+      <artifactId>dominio-cupom</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>br.edu.cesar.filafood</groupId>
+      <artifactId>dominio-preparo</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework</groupId>

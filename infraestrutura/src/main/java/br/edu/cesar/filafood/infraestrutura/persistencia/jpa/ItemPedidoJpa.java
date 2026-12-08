@@ -1,5 +1,6 @@
 package br.edu.cesar.filafood.infraestrutura.persistencia.jpa;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -34,6 +35,10 @@ public class ItemPedidoJpa {
 
     private Integer posicao;
 
+    /** Preço unitário do momento da criação do pedido (F10 RN 2); não muda depois. */
+    @Column(name = "preco_unitario", precision = 12, scale = 2)
+    private BigDecimal precoUnitario;
+
     protected ItemPedidoJpa() {
     }
 
@@ -53,6 +58,22 @@ public class ItemPedidoJpa {
     String nomeProduto() { return nomeProduto; }
 
     Integer posicao() { return posicao; }
+
+    public void gravarPreco(BigDecimal preco) {
+        this.precoUnitario = preco;
+    }
+
+    public BigDecimal precoUnitario() {
+        return precoUnitario;
+    }
+
+    public String nomeObservado() {
+        return nomeProduto == null ? produto.nome() : nomeProduto;
+    }
+
+    public int posicaoOuZero() {
+        return posicao == null ? 0 : posicao;
+    }
 
     public UUID id() {
         return id;

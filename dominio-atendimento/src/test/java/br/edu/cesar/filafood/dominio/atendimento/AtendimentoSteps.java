@@ -100,6 +100,8 @@ public class AtendimentoSteps {
     }
     @Quando("altero os dados do pedido para nome {string}, endereço {string} e região {string}")
     public void dadosPedido(String nome, String endereco, String regiao) { tentar(() -> pedido.editarDados(nome, endereco, regiao)); }
+    @Quando("escolho retirada na unidade")
+    public void escolherRetirada() { tentar(() -> pedido.escolherRetirada(true)); }
     @Quando("adiciono {int} unidades do produto {string} ao pedido")
     public void adicionar(int qtd, String produto) { tentar(() -> pedido.adicionar(produto, qtd)); }
     @Quando("altero a quantidade de {string} para {int}")

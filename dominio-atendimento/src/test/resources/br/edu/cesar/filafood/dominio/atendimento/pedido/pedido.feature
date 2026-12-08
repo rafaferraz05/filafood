@@ -21,6 +21,14 @@ Funcionalidade: Montar, enviar e acompanhar pedido do cliente
       | Rafael |                         | Boa Viagem | informe o endereço de entrega   |
       | Rafael | Rua dos Navegantes, 100 |            | informe a região de entrega     |
 
+  @f4-rn1 @f10-rn2 @pe-retirada
+  Cenário: Pedido de retirada na unidade é enviado sem endereço de entrega
+    Dado um rascunho válido do cliente "C01"
+    Quando escolho retirada na unidade
+    E altero os dados do pedido para nome "Rafael", endereço "" e região "Boa Viagem"
+    E envio o pedido
+    Então o pedido fica no estado "enviado"
+
   @f4-rn1 @pe-sem-itens
   Cenário: Recusar envio sem itens
     Dado um rascunho válido do cliente "C01"

@@ -88,6 +88,12 @@ public final class CozinhaEmMemoria {
                     .filter(p -> p.estado().isAberto()).toList();
         }
 
+        @Override
+        public List<PedidoNaCozinha> concluidosDaUnidadeDesde(String unidadeId, java.time.Instant desde) {
+            return pedidos.values().stream().filter(p -> p.unidadeId().equals(unidadeId))
+                    .filter(p -> p.concluidoEm().filter(em -> !em.isBefore(desde)).isPresent()).toList();
+        }
+
         public List<PedidoNaCozinha> todos() {
             return List.copyOf(pedidos.values());
         }

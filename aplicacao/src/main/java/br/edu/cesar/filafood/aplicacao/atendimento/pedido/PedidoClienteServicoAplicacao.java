@@ -8,11 +8,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeRepositorioAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.DetalheDoPedido;
+import br.edu.cesar.filafood.aplicacao.cupom.EnvioPreparado;
+import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.RascunhoComCupom;
+import br.edu.cesar.filafood.aplicacao.cupom.ResumoDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.EstadoDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.ItemDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.Pedido;
@@ -21,6 +28,8 @@ import br.edu.cesar.filafood.dominio.atendimento.Unidade;
 import br.edu.cesar.filafood.dominio.cardapio.Produto;
 import br.edu.cesar.filafood.dominio.cardapio.ProdutoId;
 import br.edu.cesar.filafood.dominio.cardapio.ProdutosDoCardapio;
+import br.edu.cesar.filafood.dominio.cupom.pedido.ItemSolicitado;
+import br.edu.cesar.filafood.dominio.cupom.pedido.Modalidade;
 
 @Service
 public class PedidoClienteServicoAplicacao {
@@ -30,12 +39,21 @@ public class PedidoClienteServicoAplicacao {
     private final PedidoDoClienteRepositorio pedidos;
     private final UnidadeRepositorioAplicacao unidades;
     private final ProdutosDoCardapio produtos;
+    /** F10 e F11: cupom, valores e prazo do pedido. Ausente, o envio é o da F4 sem eles. */
+    private final PedidoComCupomServicoAplicacao comCupom;
 
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
             ProdutosDoCardapio produtos) {
+        this(pedidos, unidades, produtos, null);
+    }
+
+    @Autowired
+    public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom) {
         this.pedidos = pedidos;
         this.unidades = unidades;
         this.produtos = produtos;
+        this.comCupom = comCupom;
     }
 
     @Transactional(readOnly = true)
@@ -82,8 +100,27 @@ public class PedidoClienteServicoAplicacao {
         return nomes;
     }
 
+    /**
+     * Indicadores do rascunho para a tela (F10 RN 3 e RN 4): valores, taxa estimada e o cupom aceito ou
+     * recusado, na unidade escolhida. Nada é gravado.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ResumoDoPedido> simular(UUID clienteId, Pedido rascunho, String unidadeId, String codigoDoCupom) {
+        if (comCupom == null || unidadeId == null || unidadeId.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(traduzir(() -> comCupom.simular(comCupom(clienteId.toString(), rascunho, unidadeId,
+                rascunho.itens(), codigoDoCupom))));
+    }
+
     @Transactional
     public UUID enviar(UUID clienteId, Pedido rascunho) {
+        return enviar(clienteId, rascunho, "");
+    }
+
+    /** Envio com o cupom informado; código vazio é envio sem cupom (F10 RN 3). */
+    @Transactional
+    public UUID enviar(UUID clienteId, Pedido rascunho, String codigoDoCupom) {
         if (!clienteId.toString().equals(rascunho.clienteId())) {
             throw new RegraDeNegocioException("pedido não encontrado para este cliente");
         }
@@ -95,6 +132,7 @@ public class PedidoClienteServicoAplicacao {
         // O rascunho da sessão continua editável se a transação do envio falhar.
         Pedido pedido = new Pedido(rascunho.id(), rascunho.clienteId());
         pedido.editarDados(rascunho.nomeCliente(), rascunho.endereco(), rascunho.regiao());
+        pedido.escolherRetirada(rascunho.retirada());
         List<ItemDoPedido> itensDoRascunho = rascunho.itens();
         Map<String, Produto> originais = exigirProdutosDoRascunho(itensDoRascunho);
         String origem = exigirUnidadeUnica(originais);
@@ -129,11 +167,30 @@ public class PedidoClienteServicoAplicacao {
         if (total.compareTo(new BigDecimal("9999999999.99")) > 0) {
             throw new RegraDeNegocioException("valor do pedido acima do limite");
         }
+        // F10 e F11: confere montagem, prazo, cupom e total antes de gravar; recusado, nada é gravado.
+        Optional<EnvioPreparado> preparado = comCupom == null || pedido.estado() != EstadoDoPedido.ENVIADO
+                ? Optional.empty()
+                : Optional.of(traduzir(() -> comCupom.preparar(comCupom(clienteId.toString(), pedido,
+                        pedido.unidadeId(), pedido.itens(), codigoDoCupom))));
+        BigDecimal valor = preparado.map(envio -> envio.total().valorDoPedido()).orElse(total);
         List<PedidoDoCliente.Item> itens = pedido.itens().stream()
                 .map(item -> new PedidoDoCliente.Item(item.produto(), catalogo.get(item.produto()).nome(), item.quantidade()))
                 .toList();
-        pedidos.registrar(pedido, total, itens);
+        pedidos.registrar(pedido, valor, itens);
+        preparado.ifPresent(envio -> traduzir(() -> {
+            comCupom.gravar(envio);
+            return envio;
+        }));
         return UUID.fromString(pedido.id());
+    }
+
+    /** Valores, cupom, prazo prometido e histórico do pedido do cliente (F10 RN 4 e RN 5, F11 RN 3). */
+    @Transactional(readOnly = true)
+    public Optional<DetalheDoPedido> valores(UUID clienteId, UUID pedidoId) {
+        if (comCupom == null) {
+            return Optional.empty();
+        }
+        return comCupom.detalhe(pedidoId.toString()).filter(detalhe -> clienteId.toString().equals(detalhe.clienteId()));
     }
 
     @Transactional(readOnly = true)
@@ -153,6 +210,27 @@ public class PedidoClienteServicoAplicacao {
                 .orElseThrow(() -> new RegraDeNegocioException("pedido não encontrado para este cliente"));
         Pedido.validarCancelamentoPeloCliente(estado);
         pedidos.marcarCancelado(pedidoId);
+        if (comCupom != null) {
+            comCupom.aoCancelarPeloCliente(pedidoId.toString());
+        }
+    }
+
+    private static RascunhoComCupom comCupom(String clienteId, Pedido pedido, String unidadeId, List<ItemDoPedido> itens,
+            String codigoDoCupom) {
+        return new RascunhoComCupom(pedido.id(), clienteId, unidadeId,
+                pedido.retirada() ? Modalidade.RETIRADA : Modalidade.ENTREGA, pedido.regiao(),
+                itens.stream().map(item -> new ItemSolicitado(item.produto(), item.quantidade())).toList(),
+                codigoDoCupom);
+    }
+
+    /** As regras da F10 e da F11 chegam com a mensagem delas; a tela da F4 mostra a recusa da F4. */
+    private static <T> T traduzir(Supplier<T> acao) {
+        try {
+            return acao.get();
+        } catch (br.edu.cesar.filafood.dominio.cupom.RegraDeNegocioException
+                | br.edu.cesar.filafood.dominio.preparo.RegraDeNegocioException recusa) {
+            throw new RegraDeNegocioException(recusa.getMessage());
+        }
     }
 
     private Map<String, Produto> produtosDoRascunho(List<ItemDoPedido> itens) {

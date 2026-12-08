@@ -1,5 +1,6 @@
 package br.edu.cesar.filafood.dominio.preparo.fila;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,4 +13,7 @@ public interface PedidoNaCozinhaRepositorio {
 
     /** Pedidos enviados ou em preparo da unidade: os que formam a fila e a carga das estações. */
     List<PedidoNaCozinha> abertosDaUnidade(String unidadeId);
+
+    /** Pedidos da unidade concluídos a partir do instante: a conclusão real comparada ao prazo (RN 6). */
+    List<PedidoNaCozinha> concluidosDaUnidadeDesde(String unidadeId, Instant desde);
 }

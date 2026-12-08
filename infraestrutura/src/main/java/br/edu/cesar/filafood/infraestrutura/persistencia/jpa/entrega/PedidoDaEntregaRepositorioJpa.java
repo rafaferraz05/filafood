@@ -37,6 +37,10 @@ class PedidoDaEntregaRepositorioJpa implements PedidoDaEntregaRepositorioAplicac
     @Override
     public boolean podeCriarEntregaAoConcluir(String pedidoId) {
         PedidoJpa pedido = pedido(pedidoId);
+        // F10 RN 2: pedido de retirada na unidade não tem entrega.
+        if ("RETIRADA".equals(pedido.modalidade())) {
+            return false;
+        }
         return !pedido.doCliente() || (pedido.enderecoLatitude() != null && pedido.enderecoLongitude() != null);
     }
 
