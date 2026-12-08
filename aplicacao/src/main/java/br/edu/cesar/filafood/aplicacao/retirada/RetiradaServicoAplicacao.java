@@ -46,13 +46,13 @@ public class RetiradaServicoAplicacao {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<SenhaDoPedido> senhaDoPedido(String pedidoId) {
         return repositorio.porPedido(pedidoId).map(r -> new SenhaDoPedido(r.getSenha().toString(), r.getEstado()));
     }
 
     /** F14 RN 2 e RN 4: do mais antigo para o mais recente, com o aviso de pedido não retirado. */
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ItemDaChamada> listaDeChamada(String unidadeId) {
         var agora = relogio.instant();
         return servico.listaDeChamada(unidadeId).stream().map(r -> paraItem(r, agora)).toList();
