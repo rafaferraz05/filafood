@@ -10,6 +10,7 @@ import br.edu.cesar.filafood.dominio.retirada.Retirada;
 import br.edu.cesar.filafood.dominio.retirada.RetiradaRepositorio;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.TypedQuery;
 
 /**
  * Implementação JPA da porta {@link RetiradaRepositorio}. O banco impede senha repetida na unidade e
@@ -26,21 +27,38 @@ class RetiradaRepositorioJpa implements RetiradaRepositorio {
 
     @Override
     public Optional<Retirada> porPedido(String pedidoId) {
-        return Optional.ofNullable(em.createQuery("""
-                select r from RetiradaJpa r where r.pedidoId = :pedido
-                """, RetiradaJpa.class).setParameter("pedido", pedidoId)
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE).getSingleResultOrNull())
+        return Optional.ofNullable(consultaPorPedido(pedidoId).getSingleResultOrNull())
                 .map(RetiradaJpa::paraDominio);
     }
 
     @Override
+    public Optional<Retirada> porPedidoParaAlterar(String pedidoId) {
+        return Optional.ofNullable(consultaPorPedido(pedidoId).setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getSingleResultOrNull()).map(RetiradaJpa::paraDominio);
+    }
+
+    private TypedQuery<RetiradaJpa> consultaPorPedido(String pedidoId) {
+        return em.createQuery("""
+                select r from RetiradaJpa r where r.pedidoId = :pedido
+                """, RetiradaJpa.class).setParameter("pedido", pedidoId);
+    }
+
+    @Override
     public List<Retirada> aguardandoDaUnidade(String unidadeId) {
+        return consultaDosQueAguardam(unidadeId).getResultList().stream().map(RetiradaJpa::paraDominio).toList();
+    }
+
+    @Override
+    public List<Retirada> aguardandoDaUnidadeParaAlterar(String unidadeId) {
+        return consultaDosQueAguardam(unidadeId).setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList().stream().map(RetiradaJpa::paraDominio).toList();
+    }
+
+    private TypedQuery<RetiradaJpa> consultaDosQueAguardam(String unidadeId) {
         return em.createQuery("""
                 select r from RetiradaJpa r where r.unidadeId = :unidade and r.estado = 'AGUARDANDO_RETIRADA'
                 order by r.concluidoEm, r.senha
-                """, RetiradaJpa.class).setParameter("unidade", unidadeId)
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                .getResultList().stream().map(RetiradaJpa::paraDominio).toList();
+                """, RetiradaJpa.class).setParameter("unidade", unidadeId);
     }
 
     @Override

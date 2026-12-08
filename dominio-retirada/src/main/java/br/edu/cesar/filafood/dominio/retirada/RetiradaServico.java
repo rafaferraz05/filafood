@@ -31,7 +31,7 @@ public class RetiradaServico {
         if (!pedidoDeRetirada) {
             throw new RegraDeNegocioException("só pedido de retirada recebe senha");
         }
-        var existente = repositorio.porPedido(pedidoId);
+        var existente = repositorio.porPedidoParaAlterar(pedidoId);
         if (existente.isPresent()) {
             return existente.get();
         }
@@ -47,7 +47,7 @@ public class RetiradaServico {
 
     /** F14 RN 2: o pedido concluído passa a aguardar a retirada. */
     public Retirada marcarPronto(String pedidoId) {
-        var retirada = repositorio.porPedido(pedidoId)
+        var retirada = repositorio.porPedidoParaAlterar(pedidoId)
                 .orElseThrow(() -> new RegraDeNegocioException("o pedido não tem senha de retirada"));
         retirada.ficarPronta(relogio.instant());
         repositorio.salvar(retirada);
@@ -88,7 +88,7 @@ public class RetiradaServico {
      */
     private Retirada buscar(String unidadeId, String textoDaSenha) {
         var senha = Senha.de(textoDaSenha);
-        return repositorio.aguardandoDaUnidade(unidadeId).stream()
+        return repositorio.aguardandoDaUnidadeParaAlterar(unidadeId).stream()
                 .filter(r -> r.getSenha().equals(senha))
                 .max(Comparator.comparing(Retirada::getDia))
                 .orElseThrow(() -> new RegraDeNegocioException("a senha " + senha + " não está aguardando retirada"));

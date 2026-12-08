@@ -9,8 +9,12 @@ public interface RetiradaRepositorio {
 
     Optional<Retirada> porPedido(String pedidoId);
 
+    Optional<Retirada> porPedidoParaAlterar(String pedidoId);
+
     /** Retiradas da unidade no estado aguardando retirada, de qualquer dia. */
     List<Retirada> aguardandoDaUnidade(String unidadeId);
+
+    List<Retirada> aguardandoDaUnidadeParaAlterar(String unidadeId);
 
     /** Maior número de senha já emitido pela unidade no dia, ou 0 quando ainda não houve. */
     int ultimaSenhaDoDia(String unidadeId, LocalDate dia);
