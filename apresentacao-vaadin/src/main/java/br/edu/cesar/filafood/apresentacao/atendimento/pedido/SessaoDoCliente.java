@@ -11,12 +11,12 @@ import br.edu.cesar.filafood.dominio.atendimento.RegraDeNegocioException;
 
 /** O identificador do cliente é criado no servidor e permanece na sessão de demonstração. */
 @Component
-class SessaoDoCliente {
+public class SessaoDoCliente {
 
     private static final String CLIENTE = SessaoDoCliente.class.getName() + ".cliente";
     private static final String RASCUNHO = SessaoDoCliente.class.getName() + ".rascunho";
 
-    UUID id() {
+    public UUID id() {
         VaadinSession sessao = VaadinSession.getCurrent();
         UUID cliente = (UUID) sessao.getAttribute(CLIENTE);
         if (cliente == null) {

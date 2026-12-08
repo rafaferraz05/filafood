@@ -1,5 +1,11 @@
 package br.edu.cesar.filafood.aplicacao.atendimento.pedido;
 
+import br.edu.cesar.filafood.dominio.fidelidade.OfertaDaRecompensa;
+
+import br.edu.cesar.filafood.dominio.fidelidade.ContaDeFidelidade.MotivoDaLiberacao;
+
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeDoPedidoServicoAplicacao;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -44,6 +50,7 @@ public class PedidoClienteServicoAplicacao {
     private final PedidoComCupomServicoAplicacao comCupom;
     /** F14: pedido de retirada enviado recebe a senha do dia. Ausente, nenhuma senha é emitida. */
     private final RetiradaServicoAplicacao retiradas;
+    private final FidelidadeDoPedidoServicoAplicacao fidelidade;
 
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
             ProdutosDoCardapio produtos) {
@@ -55,10 +62,17 @@ public class PedidoClienteServicoAplicacao {
         this(pedidos, unidades, produtos, comCupom, null);
     }
 
-    @Autowired
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
             ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom,
             RetiradaServicoAplicacao retiradas) {
+        this(pedidos, unidades, produtos, comCupom, retiradas, null);
+    }
+
+    @Autowired
+    public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom, RetiradaServicoAplicacao retiradas,
+            FidelidadeDoPedidoServicoAplicacao fidelidade) {
+        this.fidelidade = fidelidade;
         this.pedidos = pedidos;
         this.unidades = unidades;
         this.produtos = produtos;
@@ -131,6 +145,12 @@ public class PedidoClienteServicoAplicacao {
     /** Envio com o cupom informado; código vazio é envio sem cupom (F10 RN 3). */
     @Transactional
     public UUID enviar(UUID clienteId, Pedido rascunho, String codigoDoCupom) {
+        return enviar(clienteId, rascunho, codigoDoCupom, null);
+    }
+
+    /** Um resgate opcional do próprio cliente; toda recusa desfaz envio e vínculo. */
+    @Transactional
+    public UUID enviar(UUID clienteId, Pedido rascunho, String codigoDoCupom, String resgateId) {
         if (!clienteId.toString().equals(rascunho.clienteId())) {
             throw new RegraDeNegocioException("pedido não encontrado para este cliente");
         }
@@ -182,6 +202,14 @@ public class PedidoClienteServicoAplicacao {
                 ? Optional.empty()
                 : Optional.of(traduzir(() -> comCupom.preparar(comCupom(clienteId.toString(), pedido,
                         pedido.unidadeId(), pedido.itens(), codigoDoCupom))));
+        if (resgateId != null && !resgateId.isBlank() && (fidelidade == null || preparado.isEmpty()))
+            throw new RegraDeNegocioException("não é possível aplicar recompensa neste pedido");
+        var recompensa = fidelidade == null ? Optional.<OfertaDaRecompensa>empty()
+                : traduzir(() -> fidelidade.preparar(clienteId.toString(), resgateId, pedido.unidadeId()));
+        if (recompensa.isPresent()) {
+            var envio = preparado.orElseThrow();
+            preparado = Optional.of(traduzir(() -> comCupom.comRecompensa(envio, recompensa.orElseThrow())));
+        }
         BigDecimal valor = preparado.map(envio -> envio.total().valorDoPedido()).orElse(total);
         List<PedidoDoCliente.Item> itens = pedido.itens().stream()
                 .map(item -> new PedidoDoCliente.Item(item.produto(), catalogo.get(item.produto()).nome(), item.quantidade()))
@@ -190,6 +218,10 @@ public class PedidoClienteServicoAplicacao {
         preparado.ifPresent(envio -> traduzir(() -> {
             comCupom.gravar(envio);
             return envio;
+        }));
+        recompensa.ifPresent(oferta -> traduzir(() -> {
+            fidelidade.vincular(clienteId.toString(), resgateId, pedido.id(), oferta);
+            return oferta;
         }));
         if (retiradas != null && pedido.retirada() && pedido.estado() == EstadoDoPedido.ENVIADO) {
             traduzir(() -> {
@@ -229,6 +261,8 @@ public class PedidoClienteServicoAplicacao {
         if (comCupom != null) {
             comCupom.aoCancelarPeloCliente(pedidoId.toString());
         }
+        if (fidelidade != null) fidelidade.liberar(pedidoId.toString(),
+                MotivoDaLiberacao.PEDIDO_CANCELADO);
     }
 
     private static RascunhoComCupom comCupom(String clienteId, Pedido pedido, String unidadeId, List<ItemDoPedido> itens,
@@ -245,7 +279,8 @@ public class PedidoClienteServicoAplicacao {
             return acao.get();
         } catch (br.edu.cesar.filafood.dominio.cupom.RegraDeNegocioException
                 | br.edu.cesar.filafood.dominio.preparo.RegraDeNegocioException
-                | br.edu.cesar.filafood.dominio.retirada.RegraDeNegocioException recusa) {
+                | br.edu.cesar.filafood.dominio.retirada.RegraDeNegocioException
+                | br.edu.cesar.filafood.dominio.fidelidade.RegraDeNegocioException recusa) {
             throw new RegraDeNegocioException(recusa.getMessage());
         }
     }

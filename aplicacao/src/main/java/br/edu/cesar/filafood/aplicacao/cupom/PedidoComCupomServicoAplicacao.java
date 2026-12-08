@@ -1,5 +1,9 @@
 package br.edu.cesar.filafood.aplicacao.cupom;
 
+import br.edu.cesar.filafood.dominio.cupom.pedido.ItemSolicitado;
+
+import br.edu.cesar.filafood.dominio.fidelidade.OfertaDaRecompensa;
+
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -146,6 +150,23 @@ public class PedidoComCupomServicoAplicacao {
         TotalDoPedido total = CalculoDoTotal.calcular(montado.subtotal(), cupom, rascunho.modalidade(), taxa(local));
         return new EnvioPreparado(rascunho.pedidoId(), montado, cupom.map(Cupom::codigo), total,
                 local.map(Localizacao::coordenada), naCozinha, anterior, hoje, agora);
+    }
+
+    /** F8: a recompensa ocupa cozinha e estoque, mas não entra no subtotal nem no cupom. */
+    @Transactional(readOnly = true)
+    public EnvioPreparado comRecompensa(EnvioPreparado envio,
+            OfertaDaRecompensa oferta) {
+        var montado = envio.montado();
+        var gratuito = MontagemDoPedido.montar(montado.unidadeId(), montado.clienteId(), montado.modalidade(),
+                List.of(new ItemSolicitado(oferta.produtoId(), oferta.quantidade())),
+                paraVenda(montado.unidadeId(), envio.hoje()), true);
+        var itens = new java.util.ArrayList<ItemRecebido>();
+        montado.itens().forEach(i -> itens.add(new ItemRecebido(i.produtoId(), i.nome(), i.quantidade())));
+        gratuito.itens().forEach(i -> itens.add(new ItemRecebido(i.produtoId(), i.nome().substring(0, Math.min(107, i.nome().length())) + " (recompensa)", i.quantidade())));
+        var naCozinha = cozinha.estimar(envio.pedidoId(), montado.unidadeId(),
+                montado.modalidade() == Modalidade.RETIRADA ? Destino.RETIRADA : Destino.ENTREGA, envio.agora(), itens);
+        return new EnvioPreparado(envio.pedidoId(), montado, envio.cupom(), envio.total(), envio.coordenada(),
+                naCozinha, envio.clienteTemPedidoAnterior(), envio.hoje(), envio.agora());
     }
 
     /**

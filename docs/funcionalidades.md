@@ -5,8 +5,10 @@
 > correspondem, respectivamente, às funcionalidades 1/2/3 aprovadas com o professor.
 > Abner: F10 e F11 (altas), do documento `FilaFood: funcionalidades e regras de negócio (3 e 4)`; no
 > formulário individual, F10/F11 correspondem às funcionalidades 3/4, que já se referem a F1 e F2 por esses números.
-> F8 (fidelidade) e F9 (refeições recorrentes), de Vitor Veloso, existem por enquanto só como protótipos em
-> `docs/prototipos/fidelidade` e `docs/prototipos/recorrencia`, sem seção neste documento; por isso o sumário salta de F7 para F10.
+> F8 (fidelidade), de Vitor Veloso, tem domínio, persistência e integração com cliente, pedido, estoque,
+> entrega e retirada. Regras de integração, limites e roteiro: [F8 integrada](entrega/entregaf8-integracao.md).
+> F9 (refeições recorrentes) tem domínio, aplicação e persistência; a integração ponta a ponta continua pendente.
+> Os protótipos ficam em `docs/prototipos/fidelidade` e `docs/prototipos/recorrencia`.
 >
 > Felipe: F12 (média), F13 (média/alta) e F14 (baixa). No formulário individual, F12/F13/F14 correspondem às
 > funcionalidades 1/2/3 aprovadas com o professor: Avaliação do pedido, Painel de vendas e relatórios salvos e

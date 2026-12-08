@@ -1,5 +1,9 @@
 package br.edu.cesar.filafood.apresentacao.atendimento.pedido;
 
+import br.edu.cesar.filafood.dominio.fidelidade.Resgate;
+
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeServicoAplicacao;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,11 +72,13 @@ public class MeuPedidoRota extends Div {
     private final Input cupom = entrada("Código do cupom", "");
     private final Div situacaoDoCupom = new Div();
     private final Div resumo = new Div();
+    private final Select<String> resgate = new Select<>();
     private String cupomAplicado = "";
     private String regiaoDoCep = "";
 
     public MeuPedidoRota(SessaoDoCliente cliente, PedidoClienteServicoAplicacao servico,
-            RegiaoDeEntregaServicoAplicacao localizador) {
+            RegiaoDeEntregaServicoAplicacao localizador,
+            FidelidadeServicoAplicacao fidelidade) {
         this.cliente = cliente;
         this.servico = servico;
         this.localizador = localizador;
@@ -145,7 +151,17 @@ public class MeuPedidoRota extends Div {
         Div acoes = new Div(Acao.primario("Enviar pedido", this::enviar),
                 Acao.perigo("Descartar rascunho", this::confirmarDescarte), ExibicaoDoPedido.historico());
         acoes.addClassName("acoes-form");
-        Div pedidoECupom = new Div(adicao(), cartaoDoCupom());
+        var pendentes = fidelidade.consultarConta(cliente.id().toString()).resgates().values().stream()
+                .filter(r -> r.estado() == Resgate.Estado.PENDENTE)
+                .collect(java.util.stream.Collectors.toMap(Resgate::id,
+                        r -> r.oferta().quantidade() + " × " + r.oferta().nome()));
+        var opcoes = new java.util.ArrayList<String>(); opcoes.add(""); opcoes.addAll(pendentes.keySet());
+        resgate.setItems(opcoes);
+        resgate.setItemLabelGenerator(id -> id.isEmpty() ? "Sem recompensa" : pendentes.get(id));
+        resgate.setValue(""); resgate.setAriaLabel("Recompensa do pedido");
+        Div pedidoECupom = new Div(adicao(), cartaoDoCupom(), ExibicaoDoPedido.cartao("Recompensa de fidelidade",
+                new Campo("Resgate pendente", resgate),
+                new Paragraph("A recompensa será adicionada gratuitamente ao enviar. Deve estar disponível na unidade escolhida.")));
         pedidoECupom.addClassName("grid-2");
         resumo.addClassName("card");
         add(cabecalho, resumo, grade, pedidoECupom, acoes, Formatos.rodape("O valor do pedido é o subtotal menos o "
@@ -311,7 +327,7 @@ public class MeuPedidoRota extends Div {
     private void enviar() {
         tentar(erroEnvio, () -> {
             atualizarDados();
-            UUID pedido = servico.enviar(cliente.id(), rascunho, cupom.getValue());
+            UUID pedido = servico.enviar(cliente.id(), rascunho, cupom.getValue(), resgate.getValue());
             cliente.encerrar(rascunho);
             getUI().orElseThrow().navigate(DetalhePedidoRota.class, pedido.toString());
         });

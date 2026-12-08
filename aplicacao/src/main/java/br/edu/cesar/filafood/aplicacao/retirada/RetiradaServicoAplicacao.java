@@ -1,5 +1,9 @@
 package br.edu.cesar.filafood.aplicacao.retirada;
 
+import br.edu.cesar.filafood.dominio.fidelidade.ContaDeFidelidade.MotivoDaLiberacao;
+
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeDoPedidoServicoAplicacao;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -21,13 +25,20 @@ public class RetiradaServicoAplicacao {
     private final RetiradaRepositorio repositorio;
     private final ClientesDosPedidos clientes;
     private final Clock relogio;
+    private final FidelidadeDoPedidoServicoAplicacao fidelidade;
 
     public RetiradaServicoAplicacao(RetiradaServico servico, RetiradaRepositorio repositorio,
             ClientesDosPedidos clientes, Clock relogio) {
+        this(servico, repositorio, clientes, relogio, null);
+    }
+
+    public RetiradaServicoAplicacao(RetiradaServico servico, RetiradaRepositorio repositorio,
+            ClientesDosPedidos clientes, Clock relogio, FidelidadeDoPedidoServicoAplicacao fidelidade) {
         this.servico = servico;
         this.repositorio = repositorio;
         this.clientes = clientes;
         this.relogio = relogio;
+        this.fidelidade = fidelidade;
     }
 
     /** F14 RN 1: pedido de retirada enviado recebe a senha do dia. Pedido de entrega não tem senha. */
@@ -61,13 +72,16 @@ public class RetiradaServicoAplicacao {
     /** F14 RN 3: o atendente confere a senha e entrega o produto. */
     @Transactional
     public void entregar(String unidadeId, String senha, String funcionarioId) {
-        servico.entregar(unidadeId, senha, funcionarioId);
+        var retirada = servico.entregar(unidadeId, senha, funcionarioId);
+        if (fidelidade != null) fidelidade.confirmarRecebimento(retirada.getPedidoId());
     }
 
     /** F14 RN 5: tira da lista um pedido que o cliente não vai retirar. */
     @Transactional
     public void remover(String unidadeId, String senha, String funcionarioId) {
-        servico.remover(unidadeId, senha, funcionarioId);
+        var retirada = servico.remover(unidadeId, senha, funcionarioId);
+        if (fidelidade != null) fidelidade.liberar(retirada.getPedidoId(),
+                MotivoDaLiberacao.FALHA_DEFINITIVA);
     }
 
     private ItemDaChamada paraItem(Retirada retirada, Instant agora) {

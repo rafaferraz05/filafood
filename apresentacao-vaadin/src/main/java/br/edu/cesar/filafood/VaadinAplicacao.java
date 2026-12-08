@@ -1,5 +1,7 @@
 package br.edu.cesar.filafood;
 
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeDoPedidoServicoAplicacao;
+
 import static org.springframework.boot.SpringApplication.run;
 
 import java.time.Clock;
@@ -157,7 +159,8 @@ public class VaadinAplicacao {
             FichaTecnicaRepositorio fichas, ProdutoRepositorioAplicacao catalogo,
             BaixaDoPreparoServicoAplicacao baixa, DevolucaoDoPreparoServicoAplicacao devolucao,
             DespachoServicoAplicacao despacho, PedidoDaEntregaRepositorioAplicacao pedidosDaEntrega,
-            AplicacaoDoCupom cupons, RetiradaServicoAplicacao retiradas) {
+            AplicacaoDoCupom cupons, RetiradaServicoAplicacao retiradas,
+            FidelidadeDoPedidoServicoAplicacao fidelidade) {
         return new PreparoQueLiberaOCupom(pedidos, fichas, catalogo, baixa, devolucao,
                 pedidoId -> {
                     if (pedidosDaEntrega.podeCriarEntregaAoConcluir(pedidoId)) {
@@ -165,7 +168,7 @@ public class VaadinAplicacao {
                     }
                     // F14 RN 2: o pedido de retirada concluído entra na lista de chamada.
                     retiradas.pedidoConcluido(pedidoId);
-                }, cupons, RELOGIO);
+                }, cupons, RELOGIO, fidelidade);
     }
 
     // ----- F2: entrega --------------------------------------------------------------------
@@ -271,8 +274,9 @@ public class VaadinAplicacao {
 
     @Bean
     public PedidosDaUnidadeServicoAplicacao pedidosDaUnidadeServicoAplicacao(PedidoComCupomRepositorio pedidos,
-            PedidoComCupomServicoAplicacao detalhes, PreparoServicoAplicacao preparo, AplicacaoDoCupom cupons) {
-        return new PedidosDaUnidadeServicoAplicacao(pedidos, detalhes, preparo, cupons, RELOGIO);
+            PedidoComCupomServicoAplicacao detalhes, PreparoServicoAplicacao preparo, AplicacaoDoCupom cupons,
+            FidelidadeDoPedidoServicoAplicacao fidelidade) {
+        return new PedidosDaUnidadeServicoAplicacao(pedidos, detalhes, preparo, cupons, RELOGIO, fidelidade);
     }
 
     // ----- F11: fila de preparo na cozinha e prazo prometido -------------------------------
@@ -352,8 +356,9 @@ public class VaadinAplicacao {
 
     @Bean
     public RetiradaServicoAplicacao retiradaServicoAplicacao(RetiradaServico retiradas,
-            RetiradaRepositorio repositorio, ClientesDosPedidos clientes) {
-        return new RetiradaServicoAplicacao(retiradas, repositorio, clientes, RELOGIO);
+            RetiradaRepositorio repositorio, ClientesDosPedidos clientes,
+            FidelidadeDoPedidoServicoAplicacao fidelidade) {
+        return new RetiradaServicoAplicacao(retiradas, repositorio, clientes, RELOGIO, fidelidade);
     }
 
     public static void main(String[] args) {

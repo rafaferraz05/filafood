@@ -1,5 +1,9 @@
 package br.edu.cesar.filafood.aplicacao.cupom;
 
+import br.edu.cesar.filafood.dominio.fidelidade.ContaDeFidelidade.MotivoDaLiberacao;
+
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeDoPedidoServicoAplicacao;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -30,14 +34,21 @@ public class PedidosDaUnidadeServicoAplicacao {
     private final PreparoServicoAplicacao preparo;
     private final AplicacaoDoCupom cupons;
     private final Clock relogio;
+    private final FidelidadeDoPedidoServicoAplicacao fidelidade;
 
     public PedidosDaUnidadeServicoAplicacao(PedidoComCupomRepositorio pedidos, PedidoComCupomServicoAplicacao detalhes,
             PreparoServicoAplicacao preparo, AplicacaoDoCupom cupons, Clock relogio) {
+        this(pedidos, detalhes, preparo, cupons, relogio, null);
+    }
+
+    public PedidosDaUnidadeServicoAplicacao(PedidoComCupomRepositorio pedidos, PedidoComCupomServicoAplicacao detalhes,
+            PreparoServicoAplicacao preparo, AplicacaoDoCupom cupons, Clock relogio, FidelidadeDoPedidoServicoAplicacao fidelidade) {
         this.pedidos = pedidos;
         this.detalhes = detalhes;
         this.preparo = preparo;
         this.cupons = cupons;
         this.relogio = relogio;
+        this.fidelidade = fidelidade;
     }
 
     /** Pedidos da unidade, os mais recentes primeiro, com filtro por estado e pelo dia do envio. */
@@ -71,5 +82,7 @@ public class PedidosDaUnidadeServicoAplicacao {
         if (desfecho.liberarUsoDoCupom()) {
             cupons.liberar(pedidoId, relogio.instant());
         }
+        if (fidelidade != null) fidelidade.liberar(pedidoId,
+                MotivoDaLiberacao.PEDIDO_CANCELADO);
     }
 }
