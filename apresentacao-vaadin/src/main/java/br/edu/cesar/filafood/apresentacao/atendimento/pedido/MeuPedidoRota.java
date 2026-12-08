@@ -2,6 +2,7 @@ package br.edu.cesar.filafood.apresentacao.atendimento.pedido;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.vaadin.flow.component.dialog.Dialog;
@@ -20,7 +21,11 @@ import br.edu.cesar.filafood.aplicacao.atendimento.pedido.CatalogoParaPedido;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.PedidoClienteServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.ProdutoParaPedido;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.RegiaoDeEntregaServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.cupom.ResumoDoPedido;
+import br.edu.cesar.filafood.apresentacao.cupom.Formatos;
+import br.edu.cesar.filafood.apresentacao.cupom.ValoresDoPedido;
 import br.edu.cesar.filafood.apresentacao.layout.Acao;
+import br.edu.cesar.filafood.apresentacao.layout.Badge;
 import br.edu.cesar.filafood.apresentacao.layout.Cabecalho;
 import br.edu.cesar.filafood.apresentacao.layout.Campo;
 import br.edu.cesar.filafood.apresentacao.layout.Entradas;
@@ -54,6 +59,16 @@ public class MeuPedidoRota extends Div {
     private final Paragraph erroAdicao = erro();
     private final Paragraph disponibilidadeDoCatalogo = new Paragraph();
     private final NativeButton adicionar = Acao.primario("Adicionar", this::adicionarItem);
+    // F10: modalidade, cupom e os indicadores de valores do rascunho, recalculados a cada mudança.
+    private static final String ENTREGA = "Entrega";
+    private static final String RETIRADA = "Retirada na unidade";
+    private final Cabecalho cabecalho = new Cabecalho("Meu pedido", "Monte seu rascunho e confira os dados antes de enviar.");
+    private final Select<String> modalidade = new Select<>();
+    private final Paragraph notaDaModalidade = new Paragraph();
+    private final Input cupom = entrada("Código do cupom", "");
+    private final Div situacaoDoCupom = new Div();
+    private final Div resumo = new Div();
+    private String cupomAplicado = "";
     private String regiaoDoCep = "";
 
     public MeuPedidoRota(SessaoDoCliente cliente, PedidoClienteServicoAplicacao servico,
@@ -99,10 +114,28 @@ public class MeuPedidoRota extends Div {
         regiao.addValueChangeListener(evento -> {
             if (cliente.atual(rascunho)) {
                 atualizarCatalogo(false);
+                atualizarResumo();
             }
         });
 
-        Div grade = new Div(ExibicaoDoPedido.cartao("Dados da entrega", new Campo("Nome do cliente", nome),
+        modalidade.setId("modalidade-do-pedido");
+        modalidade.setAriaLabel("Modalidade");
+        modalidade.setItems(ENTREGA, RETIRADA);
+        modalidade.setValue(rascunho.retirada() ? RETIRADA : ENTREGA);
+        modalidade.addValueChangeListener(evento -> {
+            if (evento.isFromClient()) {
+                tentar(erroEnvio, () -> {
+                    rascunho.escolherRetirada(RETIRADA.equals(evento.getValue()));
+                    explicarModalidade();
+                    atualizarResumo();
+                });
+            }
+        });
+        notaDaModalidade.addClassName("vazio-nota");
+        explicarModalidade();
+
+        Div grade = new Div(ExibicaoDoPedido.cartao("Dados da entrega", new Campo("Modalidade", modalidade),
+                notaDaModalidade, new Campo("Nome do cliente", nome),
                 new Campo("Endereço de entrega", endereco), new Campo("CEP (opcional)", cep),
                 Acao.claro("Consultar CEP", this::consultarCep), erroCep,
                 new Campo("Região de entrega", regiao), retornoDaRegiao, erroEnvio),
@@ -112,8 +145,12 @@ public class MeuPedidoRota extends Div {
         Div acoes = new Div(Acao.primario("Enviar pedido", this::enviar),
                 Acao.perigo("Descartar rascunho", this::confirmarDescarte), ExibicaoDoPedido.historico());
         acoes.addClassName("acoes-form");
-        add(new Cabecalho("Meu pedido", "Monte seu rascunho e confira os dados antes de enviar."),
-                grade, adicao(), acoes);
+        Div pedidoECupom = new Div(adicao(), cartaoDoCupom());
+        pedidoECupom.addClassName("grid-2");
+        resumo.addClassName("card");
+        add(cabecalho, resumo, grade, pedidoECupom, acoes, Formatos.rodape("O valor do pedido é o subtotal menos o "
+                + "desconto, e é ele que a zona compara com o mínimo para isentar a taxa. Por isso um cupom pode fazer "
+                + "o pedido perder a isenção: a taxa é estimada agora e gravada no despacho."));
         renderizarItens();
     }
 
@@ -157,6 +194,7 @@ public class MeuPedidoRota extends Div {
         unidade.addValueChangeListener(evento -> {
             if (evento.isFromClient()) {
                 atualizarProdutos();
+                atualizarResumo();
             }
         });
         regraDaUnidade.addClassName("vazio-nota");
@@ -219,6 +257,7 @@ public class MeuPedidoRota extends Div {
     private void renderizarItens() {
         erroEnvio.setVisible(false);
         atualizarCatalogo(true);
+        atualizarResumo();
         itens.removeAll();
         if (rascunho.itens().isEmpty()) {
             itens.add(new Paragraph("Nenhum item adicionado."));
@@ -272,7 +311,7 @@ public class MeuPedidoRota extends Div {
     private void enviar() {
         tentar(erroEnvio, () -> {
             atualizarDados();
-            UUID pedido = servico.enviar(cliente.id(), rascunho);
+            UUID pedido = servico.enviar(cliente.id(), rascunho, cupom.getValue());
             cliente.encerrar(rascunho);
             getUI().orElseThrow().navigate(DetalhePedidoRota.class, pedido.toString());
         });
@@ -280,6 +319,70 @@ public class MeuPedidoRota extends Div {
 
     private void atualizarDados() {
         rascunho.editarDados(nome.getValue(), endereco.getValue(), regiao.getValue());
+    }
+
+    /** Cartão do cupom (F10 RN 3): o código é conferido na hora, sem reservar uso; o envio confere de novo. */
+    private Section cartaoDoCupom() {
+        cupom.setPlaceholder("Ex.: FILA10");
+        situacaoDoCupom.getElement().setAttribute("role", "status");
+        Div campos = new Div(new Campo("Código do cupom", cupom), Acao.claro("Aplicar cupom", this::aplicarCupom));
+        campos.addClassName("linha-campos-2");
+        return ExibicaoDoPedido.cartao("Cupom de desconto", campos, situacaoDoCupom);
+    }
+
+    private void aplicarCupom() {
+        tentar(erroEnvio, () -> {
+            atualizarDados();
+            cupomAplicado = cupom.getValue().strip();
+            atualizarResumo();
+        });
+    }
+
+    private void explicarModalidade() {
+        notaDaModalidade.setText(RETIRADA.equals(modalidade.getValue())
+                ? "Na retirada não há endereço nem taxa: informe só a região para escolher a unidade."
+                : "Na entrega, o endereço precisa estar em alguma zona de entrega da unidade.");
+    }
+
+    /** Indicadores do rascunho na unidade escolhida (F10 RN 4); nada é gravado. */
+    private void atualizarResumo() {
+        resumo.removeAll();
+        situacaoDoCupom.removeAll();
+        CatalogoParaPedido selecionada = unidade.getValue();
+        Optional<ResumoDoPedido> simulado;
+        try {
+            simulado = selecionada == null || !cliente.atual(rascunho) ? Optional.empty()
+                    : servico.simular(cliente.id(), rascunho, selecionada.unidadeId(), cupomAplicado);
+        } catch (RegraDeNegocioException indisponivel) {
+            simulado = Optional.empty();
+        }
+        resumo.setVisible(simulado.isPresent());
+        int quantidade = rascunho.itens().size();
+        Span badgeDosItens = Badge.neutro(quantidade + (quantidade == 1 ? " item" : " itens"));
+        if (simulado.isEmpty()) {
+            cabecalho.badges(badgeDosItens);
+            return;
+        }
+        ResumoDoPedido valores = simulado.get();
+        boolean retirada = rascunho.retirada();
+        boolean semZona = valores.avisoDeEntrega().isPresent();
+        boolean semRegiao = rascunho.regiao().isBlank();
+        String notaDaTaxa = retirada ? "retirada não tem taxa" : semZona ? "endereço fora das zonas"
+                : semRegiao ? "informe a região" : !valores.taxaEstimada() ? "calculada no despacho"
+                        : valores.valores().taxa().signum() == 0 ? "isenta pela zona" : "estimada pela zona";
+        String notaDoDesconto = valores.cupomAceito().orElse(valores.recusaDoCupom().isPresent() ? "cupom recusado"
+                : "sem cupom");
+        resumo.add(ValoresDoPedido.indicadores(valores.valores(), notaDoDesconto, !retirada && valores.taxaEstimada(),
+                notaDaTaxa));
+        valores.cupomAceito().ifPresentOrElse(codigo -> {
+            cabecalho.badges(badgeDosItens, Badge.ok(codigo + " aplicado"));
+            situacaoDoCupom.add(new Paragraph(Badge.ok("aceito"), new Span(" "
+                    + Formatos.dinheiro(valores.valores().desconto()) + " de desconto neste pedido.")));
+        }, () -> cabecalho.badges(badgeDosItens));
+        valores.recusaDoCupom().ifPresent(motivo -> {
+            Paragraph recusa = new Paragraph(Badge.alerta("recusado"), new Span(" " + motivo));
+            situacaoDoCupom.add(recusa);
+        });
     }
 
     private void tentar(Paragraph recusa, Runnable operacao) {

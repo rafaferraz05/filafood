@@ -21,6 +21,8 @@ import br.edu.cesar.filafood.apresentacao.atendimento.unidade.UnidadesRota;
 import br.edu.cesar.filafood.apresentacao.cardapio.CardapioRota;
 import br.edu.cesar.filafood.apresentacao.compras.FornecedoresRota;
 import br.edu.cesar.filafood.apresentacao.compras.SugestoesDeCompraRota;
+import br.edu.cesar.filafood.apresentacao.cupom.CuponsRota;
+import br.edu.cesar.filafood.apresentacao.cupom.PedidosDaUnidadeRota;
 import br.edu.cesar.filafood.apresentacao.entrega.despacho.DespachoRota;
 import br.edu.cesar.filafood.apresentacao.entrega.entregador.EntregadoresRota;
 import br.edu.cesar.filafood.apresentacao.entrega.entrega.MinhasEntregasRota;
@@ -31,6 +33,10 @@ import br.edu.cesar.filafood.apresentacao.estoque.insumo.InsumosPesquisarRota;
 import br.edu.cesar.filafood.apresentacao.estoque.preparo.PreparoRota;
 import br.edu.cesar.filafood.apresentacao.fidelidade.FidelidadeRota;
 import br.edu.cesar.filafood.apresentacao.fidelidade.RecompensasRota;
+import br.edu.cesar.filafood.apresentacao.preparo.EstacoesRota;
+import br.edu.cesar.filafood.apresentacao.preparo.FilaDePreparoRota;
+import br.edu.cesar.filafood.apresentacao.preparo.PainelDaCozinhaRota;
+import br.edu.cesar.filafood.apresentacao.preparo.PreparoDosProdutosRota;
 
 /**
  * Telas da topbar, com a ordem e os perfis que usam cada rota.
@@ -49,11 +55,17 @@ public enum TelaDoMenu {
     FORNECEDORES("Fornecedores", "fornecedores", FornecedoresRota.class, GESTOR),
     COMPRAS("Compras", "compras", SugestoesDeCompraRota.class, GESTOR),
     PREPARO("Preparo do pedido", "preparo", PreparoRota.class, COZINHA),
+    FILA_DE_PREPARO("Fila de preparo", "fila-de-preparo", FilaDePreparoRota.class, COZINHA),
     ENTREGADORES("Entregadores", "entregadores", EntregadoresRota.class, GESTOR),
     ZONAS_TAXAS("Zonas e taxas", "zonas-taxas", ZonasTaxasRota.class, GESTOR),
     DESPACHO("Despacho e entregas", "despacho", DespachoRota.class, GESTOR),
     MINHAS_ENTREGAS("Minhas entregas", "minhas-entregas", MinhasEntregasRota.class, ENTREGADOR),
-    RECOMPENSAS("Recompensas", "recompensas", RecompensasRota.class, GESTOR);
+    RECOMPENSAS("Recompensas", "recompensas", RecompensasRota.class, GESTOR),
+    CUPONS("Cupons", "cupons", CuponsRota.class, GESTOR),
+    PEDIDOS_DA_UNIDADE("Pedidos", "pedidos", PedidosDaUnidadeRota.class, GESTOR),
+    ESTACOES("Estações", "estacoes", EstacoesRota.class, GESTOR),
+    PREPARO_DOS_PRODUTOS("Preparo dos produtos", "preparo-dos-produtos", PreparoDosProdutosRota.class, GESTOR),
+    PAINEL_DA_COZINHA("Painel da cozinha", "painel-da-cozinha", PainelDaCozinhaRota.class, GESTOR);
 
     private final String titulo;
     private final String rota;

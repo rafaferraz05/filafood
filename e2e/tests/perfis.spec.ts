@@ -10,12 +10,13 @@ const perfis = [
     entrada: 'Abrir gestão da unidade',
     rota: '/insumos',
     telas: ['Funcionários', 'Insumos', 'Ficha técnica', 'Cardápio', 'Fornecedores', 'Compras',
-      'Entregadores', 'Zonas e taxas', 'Despacho e entregas', 'Recompensas'],
+      'Entregadores', 'Zonas e taxas', 'Despacho e entregas', 'Recompensas', 'Cupons', 'Pedidos', 'Estações',
+      'Preparo dos produtos', 'Painel da cozinha'],
   },
   {
     entrada: 'Abrir fila de preparo',
     rota: '/preparo',
-    telas: ['Preparo do pedido'],
+    telas: ['Preparo do pedido', 'Fila de preparo'],
   },
   {
     entrada: 'Abrir minhas entregas',

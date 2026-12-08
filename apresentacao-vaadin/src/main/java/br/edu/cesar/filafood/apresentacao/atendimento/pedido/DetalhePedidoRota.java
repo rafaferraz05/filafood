@@ -14,6 +14,7 @@ import com.vaadin.flow.router.Route;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.PedidoClienteServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.atendimento.pedido.PedidoDoCliente;
 import br.edu.cesar.filafood.aplicacao.atendimento.unidade.UnidadeServicoAplicacao;
+import br.edu.cesar.filafood.apresentacao.cupom.ValoresDoPedido;
 import br.edu.cesar.filafood.apresentacao.layout.Acao;
 import br.edu.cesar.filafood.apresentacao.layout.Cabecalho;
 import br.edu.cesar.filafood.apresentacao.layout.Identificadores;
@@ -88,11 +89,19 @@ public class DetalhePedidoRota extends Div implements HasUrlParameter<String> {
         }
 
         Div grade = new Div(ExibicaoDoPedido.cartao("Pedido " + Identificadores.pedido(pedido.id().toString()),
-                new Paragraph("Cliente: " + pedido.nome()), new Paragraph("Endereço: " + pedido.endereco()),
+                new Paragraph("Cliente: " + pedido.nome()), new Paragraph("Endereço: " + (pedido.endereco() == null || pedido.endereco().isBlank()
+                        ? "retirada na unidade" : pedido.endereco())),
                 new Paragraph("Região: " + pedido.regiao()), new Paragraph("Unidade: " + unidade),
                 ExibicaoDoPedido.estado(pedido.estado())), ExibicaoDoPedido.cartao("Itens do pedido", tabela));
         grade.addClassName("grid-2");
         add(grade);
+        // F10 e F11: valores gravados no envio, cupom, histórico de estados e prazo prometido.
+        servico.valores(cliente.id(), pedido.id()).ifPresent(detalhe -> {
+            Div acompanhamento = new Div(new Div(ValoresDoPedido.cupom(detalhe)),
+                    new Div(ValoresDoPedido.historico(detalhe)));
+            acompanhamento.addClassName("grid-2");
+            add(ValoresDoPedido.valores(detalhe), acompanhamento);
+        });
     }
 
     private static Paragraph aviso(String mensagem) {
