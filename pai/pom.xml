@@ -94,6 +94,11 @@
       </dependency>
       <dependency>
         <groupId>br.edu.cesar.filafood</groupId>
+        <artifactId>dominio-preparo</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>br.edu.cesar.filafood</groupId>
         <artifactId>aplicacao</artifactId>
         <version>${project.version}</version>
       </dependency>

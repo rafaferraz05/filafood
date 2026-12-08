@@ -26,6 +26,7 @@
     <module>dominio-vendas</module>
     <module>dominio-retirada</module>
     <module>dominio-cupom</module>
+    <module>dominio-preparo</module>
     <module>aplicacao</module>
     <module>infraestrutura</module>
     <module>apresentacao-vaadin</module>
