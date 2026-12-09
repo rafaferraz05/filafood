@@ -151,6 +151,25 @@ public class PedidoClienteServicoAplicacao {
     /** Um resgate opcional do próprio cliente; toda recusa desfaz envio e vínculo. */
     @Transactional
     public UUID enviar(UUID clienteId, Pedido rascunho, String codigoDoCupom, String resgateId) {
+        return enviarComAutorizacao(clienteId, rascunho, codigoDoCupom, resgateId, precos -> true).orElseThrow();
+    }
+
+    /** F9: a decisão recebe os preços efetivos antes de qualquer gravação do pedido.
+     * A aplicação chamadora deve participar da mesma transação e nunca expor o predicado na UI. */
+    @Transactional
+    public Optional<UUID> enviarRecorrente(UUID clienteId, Pedido rascunho,
+            java.util.function.Predicate<Map<String, BigDecimal>> autorizar) {
+        return enviarRecorrente(clienteId, rascunho, null, autorizar);
+    }
+
+    @Transactional
+    public Optional<UUID> enviarRecorrente(UUID clienteId, Pedido rascunho, String resgateId,
+            java.util.function.Predicate<Map<String, BigDecimal>> autorizar) {
+        return enviarComAutorizacao(clienteId, rascunho, "", resgateId, autorizar);
+    }
+
+    private Optional<UUID> enviarComAutorizacao(UUID clienteId, Pedido rascunho, String codigoDoCupom,
+            String resgateId, java.util.function.Predicate<Map<String, BigDecimal>> autorizar) {
         if (!clienteId.toString().equals(rascunho.clienteId())) {
             throw new RegraDeNegocioException("pedido não encontrado para este cliente");
         }
@@ -175,11 +194,13 @@ public class PedidoClienteServicoAplicacao {
                         .thenComparing(CatalogoDaUnidade::unidade, prioridadeDaRegiao(pedido.regiao())));
 
         Map<String, Produto> catalogo = new LinkedHashMap<>();
+        Map<String, String> produtosEfetivos = new LinkedHashMap<>();
         for (ItemDoPedido item : itensDoRascunho) {
             Produto original = originais.get(item.produto());
             Produto produto = destino.map(unidade -> unidade.equivalente(original).orElseThrow()).orElse(original);
             String produtoId = produto.id().toString();
             catalogo.put(produtoId, produto);
+            produtosEfetivos.put(item.produto(), produtoId);
             pedido.adicionar(produtoId, item.quantidade());
         }
         if (disponiveis.isEmpty()) {
@@ -202,6 +223,17 @@ public class PedidoClienteServicoAplicacao {
                 ? Optional.empty()
                 : Optional.of(traduzir(() -> comCupom.preparar(comCupom(clienteId.toString(), pedido,
                         pedido.unidadeId(), pedido.itens(), codigoDoCupom))));
+        Map<String, BigDecimal> precosEfetivos = new LinkedHashMap<>();
+        for (int i = 0; i < itensDoRascunho.size(); i++) {
+            String original = itensDoRascunho.get(i).produto();
+            String efetivo = produtosEfetivos.get(original);
+            BigDecimal preco = preparado.isPresent()
+                    ? preparado.orElseThrow().montado().itens().stream()
+                        .filter(item -> item.produtoId().equals(efetivo)).findFirst().orElseThrow().precoUnitario()
+                    : catalogo.get(efetivo).precoVigenteEm(hoje);
+            precosEfetivos.put(original, preco);
+        }
+        if (!autorizar.test(Map.copyOf(precosEfetivos))) return Optional.empty();
         if (resgateId != null && !resgateId.isBlank() && (fidelidade == null || preparado.isEmpty()))
             throw new RegraDeNegocioException("não é possível aplicar recompensa neste pedido");
         var recompensa = fidelidade == null ? Optional.<OfertaDaRecompensa>empty()
@@ -229,7 +261,7 @@ public class PedidoClienteServicoAplicacao {
                 return pedido;
             });
         }
-        return UUID.fromString(pedido.id());
+        return Optional.of(UUID.fromString(pedido.id()));
     }
 
     /** Valores, cupom, prazo prometido e histórico do pedido do cliente (F10 RN 4 e RN 5, F11 RN 3). */

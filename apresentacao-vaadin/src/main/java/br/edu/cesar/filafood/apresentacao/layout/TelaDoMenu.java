@@ -50,6 +50,7 @@ public enum TelaDoMenu {
     INICIO("Trocar perfil", "", InicioRota.class),
     MEU_PEDIDO("Meu pedido", "meu-pedido", MeuPedidoRota.class, CLIENTE),
     MEUS_PEDIDOS("Meus pedidos", "meus-pedidos", MeusPedidosRota.class, CLIENTE),
+    PLANOS("Meus planos", "meus-planos", br.edu.cesar.filafood.apresentacao.recorrencia.PlanosRecorrentesRota.class, CLIENTE),
     FIDELIDADE("Minha fidelidade", "fidelidade", FidelidadeRota.class, CLIENTE),
     UNIDADES("Unidades", "unidades", UnidadesRota.class, ADMINISTRADOR),
     FUNCIONARIOS("Funcionários", "funcionarios", FuncionariosRota.class, GESTOR),

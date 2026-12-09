@@ -1,5 +1,7 @@
 # F9 — aplicação e persistência de planos recorrentes
 
+> Documento histórico da etapa inicial. Para o estado atual, geração real, tela e testes integrados, consulte [F9 — integração](entregaf9-integracao.md). As pendências e a proposta de outbox abaixo descrevem aquela etapa, não a implementação atual.
+
 
 ## Implementação desta etapa
 

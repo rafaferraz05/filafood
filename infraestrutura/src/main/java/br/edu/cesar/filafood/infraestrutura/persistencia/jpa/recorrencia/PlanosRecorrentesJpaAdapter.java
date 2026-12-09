@@ -25,7 +25,9 @@ public class PlanosRecorrentesJpaAdapter implements PlanosRecorrentesRepositorio
                 .setParameter("id", id).setParameter("cliente", cliente);
         if (bloquear) q.setLockMode(LockModeType.PESSIMISTIC_WRITE);
         var encontrados = q.getResultList();
-        return encontrados.isEmpty() ? Optional.empty() : Optional.of(encontrados.get(0));
+        if (encontrados.isEmpty()) return Optional.empty();
+        if (bloquear) em.refresh(encontrados.getFirst(), LockModeType.PESSIMISTIC_WRITE);
+        return Optional.of(encontrados.getFirst());
     }
     @Override public List<PlanoRecorrente> listarDoCliente(String cliente) {
         return em.createQuery("select p from PlanoRecorrenteJpa p where p.clienteId = :cliente order by p.nome, p.id", PlanoRecorrenteJpa.class)
@@ -33,7 +35,7 @@ public class PlanosRecorrentesJpaAdapter implements PlanosRecorrentesRepositorio
     }
     @Override public void atualizar(PlanoRecorrente p) {
         var j = em.find(PlanoRecorrenteJpa.class, p.id());
-        if (j == null || em.getLockMode(j) != LockModeType.PESSIMISTIC_WRITE)
+        if (j == null || (em.getLockMode(j) != LockModeType.PESSIMISTIC_WRITE && em.getLockMode(j) != LockModeType.PESSIMISTIC_FORCE_INCREMENT))
             throw new IllegalStateException("o plano deve ser bloqueado na mesma transação antes da alteração");
         PlanoRecorrenteMapper.atualizar(j, p);
     }
