@@ -192,3 +192,15 @@ Esta seção registra o uso de IA nas funcionalidades de Felipe: avaliação do 
 ### 4. O que a IA não pôde verificar
 
 A IA não compilou as telas Vaadin, os adaptadores JPA nem a composição em `VaadinAplicacao`, e não escreveu testes de aplicação. Felipe deve rodar `mvnw test` e a aplicação e corrigir o que aparecer. A numeração F12 a F14 é provisória.
+
+## Parte 2 (Rafael Ferraz Silva: F3, F4 e F5)
+
+Usei o ChatGPT (Codex) para planejar, implementar e revisar as funcionalidades de Unidades (F3), Pedido do cliente (F4) e Funcionários (F5). Também pedi ajuda para escrever e executar testes e preparar o roteiro da demonstração.
+
+| Pedido feito à IA | Sugestão recebida | Decisão e justificativa |
+| --- | --- | --- |
+| Organizar o cadastro de unidades e controlar o recebimento de pedidos. | Manter a pausa separada da edição do cadastro e permitir a exclusão com uma verificação da fila. | Mantive a pausa com motivo e a cobertura por região principal e bairros adicionais. A exclusão da unidade fica bloqueada com pedidos pendentes, e o histórico é preservado. |
+| Restringir a gestão de funcionários à unidade do gestor. | Usar um Proxy de proteção para conferir a unidade a cada operação. | Aceitei o Proxy e pedi para liberar a exclusão de funcionários mesmo com pedidos pendentes, pois outros funcionários podem continuar o atendimento. |
+| Montar e encaminhar o pedido do cliente à unidade que pode atendê-lo. | Sugerir a região pelo endereço ou CEP, manter um catálogo por rascunho e considerar a cobertura de outra unidade no envio. | Mantive uma unidade por rascunho e a possibilidade de encaminhar o pedido inteiro para uma unidade que atenda a região. Cheguei a testar uma alternativa por distância, mas pedi para desfazê-la e manter as regiões cadastradas. |
+
+Com apoio da IA, foram executados testes de Maven e fluxos no Edge com PostgreSQL. As decisões sobre as regras e a explicação na apresentação ficaram sob minha responsabilidade.

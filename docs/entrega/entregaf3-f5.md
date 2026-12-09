@@ -4,6 +4,8 @@ Esta é a entrega de Rafael Ferraz Silva para Unidades (F3, baixa), Pedido do cl
 (F4, média) e Funcionários (F5, baixa). A [rastreabilidade](rastreabilidade-f3-f5.md) liga
 cada história à regra, ao Cucumber, ao código e à tela.
 
+O [registro de uso de IA de Rafael](../../DIARIO-IA.md#parte-2-rafael-ferraz-silva-f3-f4-e-f5) descreve os pedidos feitos à IA e as decisões tomadas.
+
 ## 1. Os quatro níveis do DDD
 
 | Nível | Onde conferir |
