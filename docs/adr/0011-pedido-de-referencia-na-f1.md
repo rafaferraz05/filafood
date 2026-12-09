@@ -22,3 +22,9 @@
 
 - **Alternativas rejeitadas:** embutir o pedido no agregado de estoque (mistura contextos);
   esperar a F4 para fazer a baixa (deixa a F1 incompleta e sem demonstração).
+
+- **Atualização (2026-12-08, integração F6 → F1):** a porta `ProdutoRepositorioAplicacao` deixou de ler a
+  tabela `produto` pelo `CatalogoJpaAdapter` (removido). Quem a implementa agora é
+  `aplicacao/cardapio/CardapioParaOEstoque`, que lê pela porta `ProdutosDoCardapio` da F6 e entrega id,
+  nome e preço vigente (F6 RN 4). O id é o mesmo de `item_pedido.produto_id`; produtos inativos continuam
+  na lista para a ficha ser mantida e pedidos antigos mostrarem o nome.
