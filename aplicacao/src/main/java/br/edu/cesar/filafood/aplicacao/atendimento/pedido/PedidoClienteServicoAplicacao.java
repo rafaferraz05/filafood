@@ -82,11 +82,16 @@ public class PedidoClienteServicoAplicacao {
 
     @Transactional(readOnly = true)
     public List<CatalogoParaPedido> catalogos(String regiao, List<ItemDoPedido> itens) {
+        return catalogos(regiao, itens, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CatalogoParaPedido> catalogos(String regiao, List<ItemDoPedido> itens, boolean retirada) {
         if (itens.isEmpty()) {
             if (regiao.isBlank()) {
                 return List.of();
             }
-            return unidades.listar().stream().filter(unidade -> unidade.atende(regiao))
+            return unidades.listar().stream().filter(unidade -> atendeModalidade(unidade, regiao, retirada))
                     .sorted(prioridadeDaRegiao(regiao.strip()))
                     .map(this::catalogoDaUnidade)
                     .filter(catalogo -> !catalogo.produtos().isEmpty())
@@ -99,7 +104,8 @@ public class PedidoClienteServicoAplicacao {
             return List.of();
         }
         return unidades.porId(UUID.fromString(origens.getFirst()))
-                .map(unidade -> unidade.atende(regiao)
+                .filter(unidade -> !retirada || unidade.regiao().equalsIgnoreCase(regiao.strip()))
+                .map(unidade -> atendeModalidade(unidade, regiao, retirada)
                         ? catalogoDaUnidade(unidade).opcao()
                         : new CatalogoParaPedido(unidade.id(), unidade.nome(), List.of()))
                 .stream().toList();
@@ -112,8 +118,11 @@ public class PedidoClienteServicoAplicacao {
                 .orElseThrow(() -> new RegraDeNegocioException("este produto não está mais no cardápio"));
         composicao.put(produtoId, produto);
         String origem = exigirUnidadeUnica(composicao);
-        unidades.porId(UUID.fromString(origem)).filter(unidade -> unidade.atende(rascunho.regiao()))
-                .orElseThrow(() -> new RegraDeNegocioException("a unidade deste produto não está disponível para a região de entrega"));
+        unidades.porId(UUID.fromString(origem))
+                .filter(unidade -> atendeModalidade(unidade, rascunho.regiao(), rascunho.retirada()))
+                .orElseThrow(() -> new RegraDeNegocioException(rascunho.retirada()
+                        ? "a unidade deste produto não está disponível na região da retirada"
+                        : "a unidade deste produto não está disponível para a região de entrega"));
         rascunho.adicionar(produtoId, quantidade);
     }
 
@@ -186,12 +195,25 @@ public class PedidoClienteServicoAplicacao {
         Map<String, Produto> originais = exigirProdutosDoRascunho(itensDoRascunho);
         String origem = exigirUnidadeUnica(originais);
         List<Unidade> disponiveis = unidades.disponiveisParaEnvio(pedido.regiao());
+        if (pedido.retirada()) {
+            // A unidade física escolhida não pode ser trocada sem o consentimento do cliente.
+            disponiveis = disponiveis.stream()
+                    .filter(unidade -> unidade.id().equals(origem))
+                    .filter(unidade -> atendeModalidade(unidade, pedido.regiao(), true)).toList();
+            if (disponiveis.isEmpty()) {
+                throw new RegraDeNegocioException("a unidade escolhida para retirada não está disponível nesta região; revise o pedido");
+            }
+        }
         List<CatalogoDaUnidade> compativeis = disponiveis.stream().map(this::catalogoDaUnidade)
                 .filter(catalogo -> catalogo.fornece(originais))
                 .toList();
         Optional<CatalogoDaUnidade> destino = compativeis.stream()
                 .min(Comparator.comparing((CatalogoDaUnidade catalogo) -> !catalogo.unidade().id().equals(origem))
                         .thenComparing(CatalogoDaUnidade::unidade, prioridadeDaRegiao(pedido.regiao())));
+
+        if (pedido.retirada() && destino.isEmpty()) {
+            throw new RegraDeNegocioException("a unidade escolhida não dispõe de todos os produtos para retirada; revise o pedido");
+        }
 
         Map<String, Produto> catalogo = new LinkedHashMap<>();
         Map<String, String> produtosEfetivos = new LinkedHashMap<>();
@@ -348,6 +370,11 @@ public class PedidoClienteServicoAplicacao {
 
     private CatalogoDaUnidade catalogoDaUnidade(Unidade unidade) {
         return new CatalogoDaUnidade(unidade, produtos.daUnidade(unidade.id()).stream().filter(Produto::isAtivo).toList());
+    }
+
+    private static boolean atendeModalidade(Unidade unidade, String regiao, boolean retirada) {
+        return unidade.atende(regiao)
+                && (!retirada || unidade.regiao().equalsIgnoreCase(regiao.strip()));
     }
 
     private static Comparator<Unidade> prioridadeDaRegiao(String regiao) {

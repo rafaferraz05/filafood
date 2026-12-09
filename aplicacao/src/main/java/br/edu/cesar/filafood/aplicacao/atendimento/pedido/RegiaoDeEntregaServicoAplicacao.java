@@ -32,6 +32,13 @@ public class RegiaoDeEntregaServicoAplicacao {
                 .distinct().toList();
     }
 
+    /** Retirada presencial considera apenas a região principal de cada unidade disponível. */
+    @Transactional(readOnly = true)
+    public List<String> regioesDeRetirada() {
+        return unidades.listar().stream().filter(Unidade::disponivel)
+                .map(Unidade::regiao).distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
     public Optional<String> peloEndereco(String endereco, List<String> regioes) {
         // Reconhece um bairro escrito como parte separada do endereço, sem confundi-lo com o logradouro.
         List<String> partes = Arrays.stream(endereco.split("[,;\\n]|\\s+[-–—]\\s+"))

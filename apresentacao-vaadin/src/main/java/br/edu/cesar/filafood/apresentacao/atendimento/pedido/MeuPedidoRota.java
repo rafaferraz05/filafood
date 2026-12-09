@@ -48,6 +48,7 @@ public class MeuPedidoRota extends Div {
     private final RegiaoDeEntregaServicoAplicacao localizador;
     private final Pedido rascunho;
     private final List<String> regioes;
+    private final List<String> regioesDeRetirada;
     private final Input nome;
     private final Input endereco;
     private final Input regiao;
@@ -69,6 +70,10 @@ public class MeuPedidoRota extends Div {
     private final Cabecalho cabecalho = new Cabecalho("Meu pedido", "Monte seu rascunho e confira os dados antes de enviar.");
     private final Select<String> modalidade = new Select<>();
     private final Paragraph notaDaModalidade = new Paragraph();
+    private final Div camposDeEntrega = new Div();
+    private final Campo campoRegiao;
+    private final Select<String> regiaoDaRetirada = new Select<>();
+    private final Campo campoRegiaoDaRetirada;
     private final Input cupom = entrada("Código do cupom", "");
     private final Div situacaoDoCupom = new Div();
     private final Div resumo = new Div();
@@ -84,6 +89,7 @@ public class MeuPedidoRota extends Div {
         this.localizador = localizador;
         rascunho = cliente.rascunho();
         regioes = localizador.regioesCadastradas();
+        regioesDeRetirada = localizador.regioesDeRetirada();
         nome = entrada("Nome do cliente", rascunho.nomeCliente());
         endereco = entrada("Endereço de entrega", rascunho.endereco());
         endereco.setPlaceholder("Rua, número, bairro");
@@ -133,18 +139,31 @@ public class MeuPedidoRota extends Div {
                 tentar(erroEnvio, () -> {
                     rascunho.escolherRetirada(RETIRADA.equals(evento.getValue()));
                     explicarModalidade();
+                    atualizarDados();
+                    atualizarCatalogo(true);
                     atualizarResumo();
                 });
             }
         });
         notaDaModalidade.addClassName("vazio-nota");
-        explicarModalidade();
+        camposDeEntrega.add(new Campo("Endereço de entrega", endereco), new Campo("CEP (opcional)", cep),
+                Acao.claro("Consultar CEP", this::consultarCep), erroCep);
+        campoRegiao = new Campo("Região de entrega", regiao);
+        regiaoDaRetirada.setId("regiao-da-retirada");
+        regiaoDaRetirada.setAriaLabel("Região da retirada");
+        regiaoDaRetirada.setPlaceholder("Selecione uma região");
+        regiaoDaRetirada.setItems(regioesDeRetirada);
+        regiaoDaRetirada.addValueChangeListener(evento -> {
+            if (evento.isFromClient() && rascunho.retirada() && cliente.atual(rascunho)) {
+                regiao.setValue(evento.getValue() == null ? "" : evento.getValue());
+                atualizarDados();
+            }
+        });
+        campoRegiaoDaRetirada = new Campo("Região da retirada", regiaoDaRetirada);
 
-        Div grade = new Div(ExibicaoDoPedido.cartao("Dados da entrega", new Campo("Modalidade", modalidade),
-                notaDaModalidade, new Campo("Nome do cliente", nome),
-                new Campo("Endereço de entrega", endereco), new Campo("CEP (opcional)", cep),
-                Acao.claro("Consultar CEP", this::consultarCep), erroCep,
-                new Campo("Região de entrega", regiao), retornoDaRegiao, erroEnvio),
+        Div grade = new Div(ExibicaoDoPedido.cartao("Dados do pedido", new Campo("Modalidade", modalidade),
+                notaDaModalidade, new Campo("Nome do cliente", nome), camposDeEntrega,
+                campoRegiao, campoRegiaoDaRetirada, retornoDaRegiao, erroEnvio),
                 ExibicaoDoPedido.cartao("Itens do pedido", itens));
         grade.addClassName("grid-2");
 
@@ -167,6 +186,7 @@ public class MeuPedidoRota extends Div {
         add(cabecalho, resumo, grade, pedidoECupom, acoes, Formatos.rodape("O valor do pedido é o subtotal menos o "
                 + "desconto, e é ele que a zona compara com o mínimo para isentar a taxa. Por isso um cupom pode fazer "
                 + "o pedido perder a isenção: a taxa é estimada agora e gravada no despacho."));
+        explicarModalidade();
         renderizarItens();
     }
 
@@ -241,7 +261,7 @@ public class MeuPedidoRota extends Div {
     private void atualizarCatalogo(boolean manterUnidade) {
         CatalogoParaPedido anterior = unidade.getValue();
         boolean temItens = !rascunho.itens().isEmpty();
-        List<CatalogoParaPedido> catalogos = servico.catalogos(regiao.getValue(), rascunho.itens());
+        List<CatalogoParaPedido> catalogos = servico.catalogos(regiao.getValue(), rascunho.itens(), rascunho.retirada());
         unidade.setItems(catalogos);
         catalogos.stream()
                 .filter(catalogo -> manterUnidade && anterior != null && catalogo.unidadeId().equals(anterior.unidadeId()))
@@ -265,7 +285,7 @@ public class MeuPedidoRota extends Div {
         adicionar.setEnabled(!opcoes.isEmpty());
         disponibilidadeDoCatalogo.setVisible(opcoes.isEmpty());
         disponibilidadeDoCatalogo.setText(regiao.getValue().isBlank()
-                ? "Informe a região de entrega para ver os produtos."
+                ? instrucaoDeRegiao()
                 : "Nenhum produto disponível para esta região e composição.");
         erroAdicao.setVisible(false);
     }
@@ -334,7 +354,7 @@ public class MeuPedidoRota extends Div {
     }
 
     private void atualizarDados() {
-        rascunho.editarDados(nome.getValue(), endereco.getValue(), regiao.getValue());
+        rascunho.editarDados(nome.getValue(), rascunho.retirada() ? "" : endereco.getValue(), regiao.getValue());
     }
 
     /** Cartão do cupom (F10 RN 3): o código é conferido na hora, sem reservar uso; o envio confere de novo. */
@@ -354,9 +374,30 @@ public class MeuPedidoRota extends Div {
         });
     }
 
+    private String instrucaoDeRegiao() {
+        return rascunho.retirada() ? "Selecione a região da retirada para ver os produtos."
+                : "Informe a região de entrega para ver os produtos.";
+    }
+
     private void explicarModalidade() {
-        notaDaModalidade.setText(RETIRADA.equals(modalidade.getValue())
-                ? "Na retirada não há endereço nem taxa: informe só a região para escolher a unidade."
+        boolean retirada = RETIRADA.equals(modalidade.getValue());
+        camposDeEntrega.setVisible(!retirada);
+        campoRegiao.setVisible(!retirada);
+        campoRegiaoDaRetirada.setVisible(retirada);
+        if (retirada) {
+            String atual = regiao.getValue();
+            String cadastrada = regioesDeRetirada.stream()
+                    .filter(r -> r.equalsIgnoreCase(atual.strip()))
+                    .findFirst().orElse(null);
+            if (cadastrada == null) regiaoDaRetirada.clear();
+            else regiaoDaRetirada.setValue(cadastrada);
+            String valor = cadastrada == null ? "" : cadastrada;
+            if (!valor.equals(atual)) regiao.setValue(valor);
+        }
+        retornoDaRegiao.setVisible(false);
+        if (regiao.getValue().isBlank()) disponibilidadeDoCatalogo.setText(instrucaoDeRegiao());
+        notaDaModalidade.setText(retirada
+                ? "Na retirada não há endereço nem taxa: selecione a região para escolher a unidade."
                 : "Na entrega, o endereço precisa estar em alguma zona de entrega da unidade.");
     }
 
