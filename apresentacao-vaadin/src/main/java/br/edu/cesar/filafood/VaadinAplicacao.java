@@ -68,6 +68,7 @@ import br.edu.cesar.filafood.aplicacao.estoque.movimentacao.DevolucaoDoPreparoSe
 import br.edu.cesar.filafood.aplicacao.estoque.movimentacao.EntradaDeInsumoServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.estoque.pedido.PedidoRepositorioAplicacao;
 import br.edu.cesar.filafood.aplicacao.estoque.preparo.PreparoServicoAplicacao;
+import br.edu.cesar.filafood.aplicacao.cardapio.CardapioParaOEstoque;
 import br.edu.cesar.filafood.aplicacao.estoque.produto.ProdutoRepositorioAplicacao;
 import br.edu.cesar.filafood.dominio.entrega.despacho.Despacho;
 import br.edu.cesar.filafood.dominio.entrega.despacho.MenorCargaMaisAntiga;
@@ -125,6 +126,12 @@ public class VaadinAplicacao {
     public InsumoServicoAplicacao insumoServicoAplicacao(InsumoServico insumos,
             PoliticaDeReposicao politica) {
         return new InsumoServicoAplicacao(insumos, politica);
+    }
+
+    /** F6 → F1: a ficha técnica e o preparo leem os produtos do cardápio (substitui o catálogo de referência do ADR 0011). */
+    @Bean
+    public ProdutoRepositorioAplicacao catalogoDoEstoque(ProdutosDoCardapio produtos) {
+        return new CardapioParaOEstoque(produtos, RELOGIO);
     }
 
     @Bean

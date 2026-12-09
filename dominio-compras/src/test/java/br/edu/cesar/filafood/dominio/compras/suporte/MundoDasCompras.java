@@ -9,12 +9,14 @@ import java.util.UUID;
 
 import br.edu.cesar.filafood.dominio.compras.EscolhaDoFornecedor;
 import br.edu.cesar.filafood.dominio.compras.Fornecedor;
+import br.edu.cesar.filafood.dominio.compras.OrdemDeCompra;
+import br.edu.cesar.filafood.dominio.compras.RecebimentoDoItem;
 import br.edu.cesar.filafood.dominio.compras.RegraDeNegocioException;
 import br.edu.cesar.filafood.dominio.compras.SugestaoDeCompra;
 
 /**
  * Estado compartilhado dos cenários da F7. As regras são as do domínio ({@link SugestaoDeCompra},
- * {@link EscolhaDoFornecedor} e {@link Fornecedor}); aqui ficam só os números de entrada e os dublês
+ * {@link EscolhaDoFornecedor}, {@link Fornecedor} e {@link OrdemDeCompra}); aqui ficam só os números de entrada e os dublês
  * do estoque (insumos por nome, com o estado), para não acoplar ao módulo de estoque.
  */
 public class MundoDasCompras {
@@ -34,6 +36,14 @@ public class MundoDasCompras {
     public final Map<String, InsumoDoEstoque> insumos = new LinkedHashMap<>();
     public Fornecedor fornecedor;
     public String erro;
+
+    // RN 5 e RN 6: a ordem e as entradas por compra que o recebimento leva ao estoque (F1 RN 3)
+    public OrdemDeCompra ordem;
+    public final List<RecebimentoDoItem> entradas = new ArrayList<>();
+
+    public boolean temOrdemAberta() {
+        return ordem != null && ordem.estado().aberta();
+    }
 
     public void sugerir() {
         SugestaoDeCompra.Resultado resultado = SugestaoDeCompra.calcular(
