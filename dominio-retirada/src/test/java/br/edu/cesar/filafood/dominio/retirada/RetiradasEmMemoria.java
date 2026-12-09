@@ -16,11 +16,21 @@ class RetiradasEmMemoria implements RetiradaRepositorio {
     }
 
     @Override
+    public Optional<Retirada> porPedidoParaAlterar(String pedidoId) {
+        return porPedido(pedidoId);
+    }
+
+    @Override
     public List<Retirada> aguardandoDaUnidade(String unidadeId) {
         return guardadas.stream()
                 .filter(r -> r.getUnidadeId().equals(unidadeId)
                         && r.getEstado() == EstadoDaRetirada.AGUARDANDO_RETIRADA)
                 .toList();
+    }
+
+    @Override
+    public List<Retirada> aguardandoDaUnidadeParaAlterar(String unidadeId) {
+        return aguardandoDaUnidade(unidadeId);
     }
 
     @Override

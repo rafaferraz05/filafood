@@ -44,6 +44,20 @@ public class UnidadeJpa {
     @Column(name = "motivo_pausa", nullable = false, length = 200)
     private String motivoPausa;
 
+    @Column(nullable = false)
+    private boolean excluida;
+
+    boolean excluida() {
+        return excluida;
+    }
+
+    void excluir() {
+        excluida = true;
+        ativa = false;
+        recebendoPedidos = false;
+        motivoPausa = "";
+    }
+
     protected UnidadeJpa() {
     }
 

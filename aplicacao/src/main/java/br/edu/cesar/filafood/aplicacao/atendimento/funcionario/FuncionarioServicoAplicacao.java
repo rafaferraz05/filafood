@@ -38,7 +38,7 @@ class FuncionarioServicoAplicacao implements GestaoDeFuncionarios {
 
     @Override
     public void cadastrar(UUID unidadeId, DadosDoFuncionario dados) {
-        unidades.obter(unidadeId);
+        unidades.bloquearCadastro(unidadeId);
         funcionarios.salvar(new Funcionario(UUID.randomUUID().toString(), unidadeId.toString(),
                 dados.nome(), dados.funcao(), dados.telefone()));
     }
@@ -58,7 +58,14 @@ class FuncionarioServicoAplicacao implements GestaoDeFuncionarios {
         alterar(unidadeId, funcionarioId, Funcionario::reativar);
     }
 
+    @Override
+    public void excluir(UUID unidadeId, UUID funcionarioId) {
+        unidades.bloquearCadastro(unidadeId);
+        funcionarios.excluir(unidadeId, funcionarioId);
+    }
+
     private void alterar(UUID unidadeId, UUID funcionarioId, Consumer<Funcionario> operacao) {
+        unidades.bloquearCadastro(unidadeId);
         Funcionario funcionario = funcionarios.porIdParaAlterar(unidadeId, funcionarioId)
                 .orElseThrow(FuncionarioServicoAplicacao::naoEncontrado);
         operacao.accept(funcionario);

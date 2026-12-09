@@ -1,5 +1,9 @@
 package br.edu.cesar.filafood.aplicacao.cupom;
 
+import br.edu.cesar.filafood.dominio.fidelidade.ContaDeFidelidade.MotivoDaLiberacao;
+
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeDoPedidoServicoAplicacao;
+
 import java.time.Clock;
 import java.util.Optional;
 
@@ -27,14 +31,23 @@ public class PreparoQueLiberaOCupom extends PreparoServicoAplicacao {
 
     private final AplicacaoDoCupom cupons;
     private final Clock relogio;
+    private final FidelidadeDoPedidoServicoAplicacao fidelidade;
 
     public PreparoQueLiberaOCupom(PedidoRepositorioAplicacao pedidos, FichaTecnicaRepositorio fichas,
             ProdutoRepositorioAplicacao catalogo, BaixaDoPreparoServicoAplicacao baixa,
             DevolucaoDoPreparoServicoAplicacao devolucao, AposConcluirPreparo aposConcluir, AplicacaoDoCupom cupons,
             Clock relogio) {
+        this(pedidos, fichas, catalogo, baixa, devolucao, aposConcluir, cupons, relogio, null);
+    }
+
+    public PreparoQueLiberaOCupom(PedidoRepositorioAplicacao pedidos, FichaTecnicaRepositorio fichas,
+            ProdutoRepositorioAplicacao catalogo, BaixaDoPreparoServicoAplicacao baixa,
+            DevolucaoDoPreparoServicoAplicacao devolucao, AposConcluirPreparo aposConcluir, AplicacaoDoCupom cupons,
+            Clock relogio, FidelidadeDoPedidoServicoAplicacao fidelidade) {
         super(pedidos, fichas, catalogo, baixa, devolucao, aposConcluir);
         this.cupons = cupons;
         this.relogio = relogio;
+        this.fidelidade = fidelidade;
     }
 
     @Override
@@ -42,6 +55,8 @@ public class PreparoQueLiberaOCupom extends PreparoServicoAplicacao {
     public Optional<String> iniciar(String pedidoId) {
         Optional<String> recusa = super.iniciar(pedidoId);
         recusa.ifPresent(motivo -> cupons.liberar(pedidoId, relogio.instant()));
+        if (fidelidade != null && recusa.isPresent()) fidelidade.liberar(pedidoId,
+                MotivoDaLiberacao.ESTOQUE_INSUFICIENTE);
         return recusa;
     }
 
@@ -50,5 +65,7 @@ public class PreparoQueLiberaOCupom extends PreparoServicoAplicacao {
     public void cancelar(String pedidoId) {
         super.cancelar(pedidoId);
         cupons.liberar(pedidoId, relogio.instant());
+        if (fidelidade != null) fidelidade.liberar(pedidoId,
+                MotivoDaLiberacao.PEDIDO_CANCELADO);
     }
 }

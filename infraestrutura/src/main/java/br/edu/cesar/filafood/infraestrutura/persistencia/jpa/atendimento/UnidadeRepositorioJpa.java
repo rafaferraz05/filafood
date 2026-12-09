@@ -23,19 +23,26 @@ class UnidadeRepositorioJpa implements UnidadeRepositorioAplicacao {
 
     @Override
     public List<Unidade> listar() {
+        return em.createQuery("select u from UnidadeJpa u where not u.excluida order by lower(u.nome), u.id",
+                UnidadeJpa.class).getResultList().stream().map(UnidadeJpa::paraDominio).toList();
+    }
+
+    @Override
+    public List<Unidade> listarParaHistorico() {
         return em.createQuery("select u from UnidadeJpa u order by lower(u.nome), u.id", UnidadeJpa.class)
                 .getResultList().stream().map(UnidadeJpa::paraDominio).toList();
     }
 
     @Override
     public Optional<Unidade> porId(UUID id) {
-        return Optional.ofNullable(em.find(UnidadeJpa.class, id)).map(UnidadeJpa::paraDominio);
+        return Optional.ofNullable(em.find(UnidadeJpa.class, id))
+                .filter(unidade -> !unidade.excluida()).map(UnidadeJpa::paraDominio);
     }
 
     @Override
     public Optional<Unidade> porIdParaAlterar(UUID id) {
         return Optional.ofNullable(em.find(UnidadeJpa.class, id, LockModeType.PESSIMISTIC_WRITE))
-                .map(UnidadeJpa::paraDominio);
+                .filter(unidade -> !unidade.excluida()).map(UnidadeJpa::paraDominio);
     }
 
     @Override
@@ -44,7 +51,7 @@ class UnidadeRepositorioJpa implements UnidadeRepositorioAplicacao {
         return em.createQuery("""
                 select u.id as id, u.regiao as regiao, adicional as adicional from UnidadeJpa u
                 left join u.regioesAdicionais adicional
-                where u.ativa = true and u.recebendoPedidos = true order by u.id
+                where not u.excluida and u.ativa = true and u.recebendoPedidos = true order by u.id
                 """, Tuple.class).getResultList().stream()
                 .filter(linha -> regiao.equalsIgnoreCase(linha.get("regiao", String.class))
                         || regiao.equalsIgnoreCase(linha.get("adicional", String.class)))
@@ -53,6 +60,27 @@ class UnidadeRepositorioJpa implements UnidadeRepositorioAplicacao {
                 .flatMap(Optional::stream)
                 .filter(unidade -> unidade.atende(regiao))
                 .toList();
+    }
+
+    @Override
+    public boolean temPedidosNaFila(UUID id) {
+        return Boolean.TRUE.equals(em.createNativeQuery("""
+                select exists (
+                    select 1 from pedido
+                    where unidade_id = :id and estado in ('ENVIADO', 'EM_PREPARO')
+                ) or exists (
+                    select 1 from entrega
+                    where unidade_id = :id and estado in ('AGUARDANDO', 'DESPACHADA', 'EM_ROTA')
+                ) or exists (
+                    select 1 from retirada
+                    where unidade_id = :idTexto and estado = 'AGUARDANDO_RETIRADA'
+                )
+                """).setParameter("id", id).setParameter("idTexto", id.toString()).getSingleResult());
+    }
+
+    @Override
+    public void excluir(UUID id) {
+        em.find(UnidadeJpa.class, id).excluir();
     }
 
     @Override

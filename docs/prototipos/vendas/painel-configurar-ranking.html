@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilaFood · Painel de vendas</title>
+<link rel="stylesheet" href="../estilo.css?v=3">
+</head>
+<body>
+<div class="casca">
+
+  <nav class="gui">
+    <div class="gui-linha">
+      <span class="gui-pontos"><i></i><i></i><i></i></span>
+      <span class="gui-titulo">Protótipo FilaFood</span>
+      <span class="gui-fluxo">F13 · vendas</span>
+      <span class="gui-dir">
+        <a class="b-nav" href="../index.html#fluxo-vendas">Mapa</a>
+        <span class="b-seta">·</span>
+        <a class="b-nav b-nav-atual" href="painel.html">Painel de vendas</a>
+        <span class="b-seta">›</span>
+        <a class="b-nav" href="relatorios.html">Relatórios de vendas</a>
+      </span>
+    </div>
+    <div class="gui-linha">
+      <span class="gui-rotulo">Estado da tela</span>
+      <span class="gui-estados">
+        <a class="b-estado" href="painel.html">com dados</a>
+        <a class="b-estado" href="painel-retirada.html">só retirada</a>
+        <a class="b-estado" href="painel-sem-vendas.html">sem vendas</a>
+        <a class="b-estado" href="painel-periodo-invalido.html">período inválido</a>
+        <a class="b-estado b-estado-atual" href="painel-configurar-ranking.html">configurar ranking</a>
+        <a class="b-estado" href="painel-salvar.html">salvar</a>
+        <a class="b-estado" href="painel-nome-invalido.html">nome inválido</a>
+        <a class="b-estado" href="painel-nome-repetido.html">nome repetido</a>
+        <a class="b-estado" href="painel-salvo.html">salvo</a>
+      </span>
+      <span class="gui-dir"><a class="b-nav" href="relatorios.html">Relatórios de vendas ›</a></span>
+    </div>
+  </nav>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="marca">
+      <div class="marca-selo">FF</div>
+      <div>
+        <div class="marca-nome">FilaFood</div>
+        <div class="marca-sub">rede de restaurantes</div>
+      </div>
+    </div>
+    <div class="topbar-pills">
+      <span class="pill pill-clara">Unidade: Boa Viagem</span>
+      <span class="pill pill-amarela">Gestor da unidade</span>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <div class="cabecalho">
+      <div>
+        <h1>Painel de vendas</h1>
+        <p class="subtitulo">Boa Viagem · 01/11/2026 a 30/11/2026 · todas as modalidades.</p>
+      </div>
+      <div class="badges"><span class="badge badge-neutro">ranking de 5</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-titulo">Configurar ranking da unidade</div>
+      <div class="card-corpo"><p>Quantidade de produtos no ranking (1 a 50): <input type="text" value="5"> <a class="btn btn-primario">Salvar configuração</a></p><p>Padrão: 10.</p></div>
+    </div>
+<div class="card"><div class="kpis">
+        <div class="kpi"><div class="kpi-rotulo">Pedidos</div><div class="kpi-valor">120</div><div class="kpi-nota">concluídos no período</div></div>
+        <div class="kpi"><div class="kpi-rotulo">Receita líquida</div><div class="kpi-valor">R$&nbsp;4.560,00</div><div class="kpi-nota">sem a taxa de entrega</div></div>
+        <div class="kpi"><div class="kpi-rotulo">Ticket médio</div><div class="kpi-valor">R$&nbsp;38,00</div><div class="kpi-nota">por pedido</div></div>
+        <div class="kpi"><div class="kpi-rotulo">Itens vendidos</div><div class="kpi-valor">310</div><div class="kpi-nota"></div></div>
+        <div class="kpi"><div class="kpi-rotulo">Descontos</div><div class="kpi-valor">R$&nbsp;180,00</div><div class="kpi-nota">cupons</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-titulo">Comparação com o período anterior (02/10/2026 a 31/10/2026)</div>
+      <div class="card-corpo"><p>Pedidos: 120 contra 100 (+20,0%) · Receita líquida: R$&nbsp;4.560,00 contra R$&nbsp;3.800,00 (+20,0%) · Ticket médio: R$&nbsp;38,00 contra R$&nbsp;38,00 (0,0%)</p></div>
+    </div>
+    <h3>Ranking de produtos</h3>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Produto</th><th>Quantidade</th><th>Receita bruta</th><th>Participação</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="destaque">1</td><td>X-Burger</td><td>79</td><td>R$&nbsp;1.422,00</td><td>30,0%</td></tr>
+        <tr><td class="destaque">2</td><td>Combo Fila</td><td>24</td><td>R$&nbsp;948,00</td><td>20,0%</td></tr>
+        <tr><td class="destaque">3</td><td>Batata média</td><td>79</td><td>R$&nbsp;711,00</td><td>15,0%</td></tr>
+        <tr><td class="destaque">4</td><td>Suco natural</td><td>60</td><td>R$&nbsp;474,00</td><td>10,0%</td></tr>
+        <tr><td class="destaque">5</td><td>Refrigerante</td><td>79</td><td>R$&nbsp;355,50</td><td>7,5%</td></tr>
+      </tbody>
+    </table>
+    <h3>Vendas por dia da semana</h3>
+    <table>
+      <thead>
+        <tr><th>Dia</th><th>Ocorrências</th><th>Receita líquida</th><th>Média por ocorrência</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="destaque">Domingo</td><td>5</td><td>R$&nbsp;880,00</td><td>R$&nbsp;176,00</td></tr>
+        <tr><td class="destaque">Segunda</td><td>5</td><td>R$&nbsp;400,00</td><td>R$&nbsp;80,00</td></tr>
+        <tr><td class="destaque">Terça</td><td>4</td><td>R$&nbsp;380,00</td><td>R$&nbsp;95,00</td></tr>
+        <tr><td class="destaque">Quarta</td><td>4</td><td>R$&nbsp;420,00</td><td>R$&nbsp;105,00</td></tr>
+        <tr><td class="destaque">Quinta</td><td>4</td><td>R$&nbsp;520,00</td><td>R$&nbsp;130,00</td></tr>
+        <tr><td class="destaque">Sexta</td><td>4</td><td>R$&nbsp;960,00</td><td>R$&nbsp;240,00</td></tr>
+        <tr><td class="destaque">Sábado</td><td>4</td><td>R$&nbsp;1.000,00</td><td>R$&nbsp;250,00</td></tr>
+      </tbody>
+    </table>
+    <div class="rodape">Melhor dia da semana: sábado, com média de R$&nbsp;250,00 por ocorrência. O ranking mostra os 5 primeiros; a participação usa a receita de todos os produtos.</div>
+
+    <p class="anotacao"><b>Protótipo de alta fidelidade · Painel de vendas · estado configurar ranking</b> · F13 RN 1 (quantidade do ranking, de 1 a 50)</p>
+
+  </main>
+</div>
+</div>
+</body>
+</html>

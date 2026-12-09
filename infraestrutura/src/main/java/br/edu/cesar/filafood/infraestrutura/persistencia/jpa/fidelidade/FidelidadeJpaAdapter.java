@@ -22,7 +22,10 @@ public class FidelidadeJpaAdapter implements FidelidadeRepositorioAplicacao {
         // {h-schema} é expandido pelo Hibernate, inclusive no schema isolado dos testes.
         em.createNativeQuery("INSERT INTO {h-schema}fidelidade_conta (cliente_id, saldo, versao) VALUES (:cliente, 0, 0) ON CONFLICT (cliente_id) DO NOTHING")
                 .setParameter("cliente", cliente).executeUpdate();
-        var j = em.find(ContaDeFidelidadeJpa.class, cliente, LockModeType.PESSIMISTIC_WRITE);
+        var j = em.find(ContaDeFidelidadeJpa.class, cliente);
+        // A integração pode ter consultado a conta antes do lock. Releia a versão confirmada
+        // por outra transação; find com lock não descarta o primeiro nível de cache do JPA.
+        em.refresh(j, LockModeType.PESSIMISTIC_WRITE);
         return FidelidadeMapper.paraDominio(j);
     }
     @Override public void atualizarConta(ContaDeFidelidade c) {
@@ -44,7 +47,9 @@ public class FidelidadeJpaAdapter implements FidelidadeRepositorioAplicacao {
                 .getResultList().stream().map(FidelidadeMapper::paraDominio).toList();
     }
     private void exigirLock(Object entidade) {
-        if (entidade == null || em.getLockMode(entidade) != LockModeType.PESSIMISTIC_WRITE)
+        var modo = entidade == null ? LockModeType.NONE : em.getLockMode(entidade);
+        // Após atualizar/flush da entidade versionada, Hibernate pode elevar o modo.
+        if (modo != LockModeType.PESSIMISTIC_WRITE && modo != LockModeType.PESSIMISTIC_FORCE_INCREMENT)
             throw new IllegalStateException("a raiz deve ser bloqueada na mesma transação antes da alteração");
     }
 }

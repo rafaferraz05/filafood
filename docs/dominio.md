@@ -140,6 +140,21 @@ funcionalidade, como pede a regra 6 da seção 7.
 | **Entrega** | O deslocamento de um entregador para levar um pedido ao cliente. É criada em `aguardando` quando o pedido pronto entra na fila de despacho, recebe a **taxa** no despacho e termina em um desfecho. | corrida, rota, viagem |
 | **Falha** | Desfecho em que a entrega não foi concluída, com motivo e observação registrados. | ocorrência, incidente, problema |
 
+### 3.8 Avaliação, vendas e retirada (Felipe)
+
+| Termo | Definição | Não usar |
+|---|---|---|
+| **Avaliação** | Opinião do cliente sobre um pedido concluído: nota de 1 a 5 e comentário opcional. Um pedido tem no máximo uma. Guarda a unidade e os produtos do pedido. | review, feedback, estrelas |
+| **Nota** | Número inteiro de 1 a 5 dado na avaliação. A média da unidade usa uma casa decimal. | pontuação, score |
+| **Painel de vendas** | Visão do gestor sobre os pedidos concluídos de um período: indicadores, comparação com o período anterior, ranking de produtos e média por dia da semana. | dashboard, BI |
+| **Receita líquida** | Subtotal dos itens menos o desconto do cupom, sem a taxa de entrega. | faturamento, lucro |
+| **Ticket médio** | Receita líquida dividida pelo número de pedidos do período. | valor médio |
+| **Ranking de produtos** | Lista dos produtos mais vendidos do período, ordenada pela receita bruta, com a participação de cada um. Não há classes (a curva ABC saiu do escopo). | curva ABC, top produtos |
+| **Relatório de vendas** | Fotografia do painel salva pelo gestor com um nome. Não muda quando novos pedidos são concluídos. | export, snapshot |
+| **Senha de retirada** | Número sequencial de 001 a 999, por unidade e por dia, dado ao pedido de retirada no envio. | ficha, código do pedido |
+| **Lista de chamada** | Pedidos de retirada prontos e ainda não entregues, do mais antigo para o mais recente. | fila de retirada |
+| **Não retirado** | Sinal de que o pedido está há 30 minutos ou mais aguardando retirada. Não é estado e não cancela nada. | abandonado, expirado |
+
 ### 3.6 Estados
 
 Nomes de estado aceitos no sistema, reunidos aqui para que não exista sinônimo entre telas.
@@ -295,13 +310,22 @@ flowchart TD
 - O pedido de entrega concluído entra na fila de despacho da F2; a taxa estimada pela F10 vem da F2 RN 3,
   e o total final usa a taxa gravada no despacho.
 
+### 5.7 Fronteiras das funcionalidades de Felipe
+
+- **F12 Avaliação:** o pedido concluído da F4 ganha a ação Avaliar em Meus pedidos e no Detalhe do pedido. A
+  avaliação não muda o pedido nem a entrega.
+- **F13 Painel de vendas:** só lê pedidos concluídos (F4), com desconto e modalidade (F10), e confirma o gestor
+  pelo cadastro de funcionários (F5). O relatório salvo é independente dos pedidos.
+- **F14 Retirada:** a senha nasce no envio do pedido de retirada (F4 e F10); a conclusão do preparo (F11) a coloca
+  na lista de chamada. A retirada não cria entrega, como a F10 já decide.
+
 ## 6. Fora de escopo
 
 Declarado explicitamente para evitar expectativa errada:
 
 - Pagamento, faturamento e nota fiscal.
 - Rastreamento do entregador em tempo real.
-- Avaliação de pedidos e de entregadores.
+- Avaliação de entregadores. A avaliação do pedido entrou no escopo com a F12.
 - Aplicativo móvel nativo.
 - Integração real com mapas ou com API de distância. O cálculo usa coordenadas e distância em linha reta.
 - Lote, validade, vencimento e custo médio de estoque.

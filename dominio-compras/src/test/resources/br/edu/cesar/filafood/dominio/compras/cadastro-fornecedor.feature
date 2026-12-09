@@ -34,3 +34,21 @@ Funcionalidade: Cadastro de fornecedor
       | Mercado Central | 11222333000181     |             |                | informe ao menos um contato: telefone ou e-mail  |
       | Mercado Central | 11222333000181     | 8199        |                | o telefone deve ter 10 ou 11 algarismos          |
       | Mercado Central | 11222333000181     |             | compras@arroba | e-mail inválido                                  |
+
+  Cenário: Recusar a desativação do fornecedor com ordem de compra aberta
+    Dado que o fornecedor "Mercado Central" está cadastrado
+    E o insumo "Pão" está "ativo" no estoque
+    E o gestor inclui "Pão" no catálogo com preço 0.45, mínimo 20 e prazo 4 dias
+    E o gestor cria uma ordem de compra com 40 de "Pão"
+    E o gestor envia a ordem
+    Quando o gestor desativa o fornecedor
+    Então a operação de compras é recusada por "o fornecedor tem ordem de compra aberta"
+    E o fornecedor fica ativo
+
+  Cenário: Desativar o fornecedor cuja ordem ainda está em rascunho
+    Dado que o fornecedor "Mercado Central" está cadastrado
+    E o insumo "Pão" está "ativo" no estoque
+    E o gestor inclui "Pão" no catálogo com preço 0.45, mínimo 20 e prazo 4 dias
+    E o gestor cria uma ordem de compra com 40 de "Pão"
+    Quando o gestor desativa o fornecedor
+    Então o fornecedor fica inativo

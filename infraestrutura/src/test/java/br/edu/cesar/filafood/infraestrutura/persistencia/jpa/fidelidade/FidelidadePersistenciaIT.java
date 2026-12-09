@@ -83,6 +83,17 @@ class FidelidadePersistenciaIT {
         credito(d.cliente(), pedido, new BigDecimal("39.900"), null);
         assertEquals(39, consultar(d).saldo()); assertEquals(1, consultar(d).extrato().size());
     }
+    @Test void consultaAnteriorAoLockNaoSobrescreveCreditoDeOutraTransacao() {
+        var d = preparar(10);
+        tx(r -> {
+            assertEquals(10, servico(r).consultarConta(d.cliente()).saldo());
+            credito(d.cliente(), d.cliente() + "-outra", BigDecimal.TEN, null);
+            servico(r).confirmarEntrega(d.cliente(), d.cliente() + "-atual", new BigDecimal("20"), null);
+            return null;
+        });
+        assertEquals(40, consultar(d).saldo());
+        assertEquals(3, consultar(d).extrato().size());
+    }
     @Test void primeiroCreditoConcorrenteCriaUmaContaEUmMovimento() throws Exception {
         var d = preparar(0); String pedido = d.cliente() + "-p1";
         Callable<Boolean> tarefa = () -> { credito(d.cliente(), pedido, BigDecimal.TEN, null); return true; };

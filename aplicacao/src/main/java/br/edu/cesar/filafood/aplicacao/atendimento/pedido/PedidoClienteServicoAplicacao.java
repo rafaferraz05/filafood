@@ -1,5 +1,11 @@
 package br.edu.cesar.filafood.aplicacao.atendimento.pedido;
 
+import br.edu.cesar.filafood.dominio.fidelidade.OfertaDaRecompensa;
+
+import br.edu.cesar.filafood.dominio.fidelidade.ContaDeFidelidade.MotivoDaLiberacao;
+
+import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeDoPedidoServicoAplicacao;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -20,6 +26,7 @@ import br.edu.cesar.filafood.aplicacao.cupom.EnvioPreparado;
 import br.edu.cesar.filafood.aplicacao.cupom.PedidoComCupomServicoAplicacao;
 import br.edu.cesar.filafood.aplicacao.cupom.RascunhoComCupom;
 import br.edu.cesar.filafood.aplicacao.cupom.ResumoDoPedido;
+import br.edu.cesar.filafood.aplicacao.retirada.RetiradaServicoAplicacao;
 import br.edu.cesar.filafood.dominio.atendimento.EstadoDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.ItemDoPedido;
 import br.edu.cesar.filafood.dominio.atendimento.Pedido;
@@ -41,28 +48,50 @@ public class PedidoClienteServicoAplicacao {
     private final ProdutosDoCardapio produtos;
     /** F10 e F11: cupom, valores e prazo do pedido. Ausente, o envio é o da F4 sem eles. */
     private final PedidoComCupomServicoAplicacao comCupom;
+    /** F14: pedido de retirada enviado recebe a senha do dia. Ausente, nenhuma senha é emitida. */
+    private final RetiradaServicoAplicacao retiradas;
+    private final FidelidadeDoPedidoServicoAplicacao fidelidade;
 
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
             ProdutosDoCardapio produtos) {
-        this(pedidos, unidades, produtos, null);
+        this(pedidos, unidades, produtos, null, null);
+    }
+
+    public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom) {
+        this(pedidos, unidades, produtos, comCupom, null);
+    }
+
+    public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom,
+            RetiradaServicoAplicacao retiradas) {
+        this(pedidos, unidades, produtos, comCupom, retiradas, null);
     }
 
     @Autowired
     public PedidoClienteServicoAplicacao(PedidoDoClienteRepositorio pedidos, UnidadeRepositorioAplicacao unidades,
-            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom) {
+            ProdutosDoCardapio produtos, PedidoComCupomServicoAplicacao comCupom, RetiradaServicoAplicacao retiradas,
+            FidelidadeDoPedidoServicoAplicacao fidelidade) {
+        this.fidelidade = fidelidade;
         this.pedidos = pedidos;
         this.unidades = unidades;
         this.produtos = produtos;
         this.comCupom = comCupom;
+        this.retiradas = retiradas;
     }
 
     @Transactional(readOnly = true)
     public List<CatalogoParaPedido> catalogos(String regiao, List<ItemDoPedido> itens) {
+        return catalogos(regiao, itens, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CatalogoParaPedido> catalogos(String regiao, List<ItemDoPedido> itens, boolean retirada) {
         if (itens.isEmpty()) {
             if (regiao.isBlank()) {
                 return List.of();
             }
-            return unidades.listar().stream().filter(unidade -> unidade.atende(regiao))
+            return unidades.listar().stream().filter(unidade -> atendeModalidade(unidade, regiao, retirada))
                     .sorted(prioridadeDaRegiao(regiao.strip()))
                     .map(this::catalogoDaUnidade)
                     .filter(catalogo -> !catalogo.produtos().isEmpty())
@@ -75,7 +104,8 @@ public class PedidoClienteServicoAplicacao {
             return List.of();
         }
         return unidades.porId(UUID.fromString(origens.getFirst()))
-                .map(unidade -> unidade.atende(regiao)
+                .filter(unidade -> !retirada || unidade.regiao().equalsIgnoreCase(regiao.strip()))
+                .map(unidade -> atendeModalidade(unidade, regiao, retirada)
                         ? catalogoDaUnidade(unidade).opcao()
                         : new CatalogoParaPedido(unidade.id(), unidade.nome(), List.of()))
                 .stream().toList();
@@ -88,8 +118,11 @@ public class PedidoClienteServicoAplicacao {
                 .orElseThrow(() -> new RegraDeNegocioException("este produto não está mais no cardápio"));
         composicao.put(produtoId, produto);
         String origem = exigirUnidadeUnica(composicao);
-        unidades.porId(UUID.fromString(origem)).filter(unidade -> unidade.atende(rascunho.regiao()))
-                .orElseThrow(() -> new RegraDeNegocioException("a unidade deste produto não está disponível para a região de entrega"));
+        unidades.porId(UUID.fromString(origem))
+                .filter(unidade -> atendeModalidade(unidade, rascunho.regiao(), rascunho.retirada()))
+                .orElseThrow(() -> new RegraDeNegocioException(rascunho.retirada()
+                        ? "a unidade deste produto não está disponível na região da retirada"
+                        : "a unidade deste produto não está disponível para a região de entrega"));
         rascunho.adicionar(produtoId, quantidade);
     }
 
@@ -121,6 +154,31 @@ public class PedidoClienteServicoAplicacao {
     /** Envio com o cupom informado; código vazio é envio sem cupom (F10 RN 3). */
     @Transactional
     public UUID enviar(UUID clienteId, Pedido rascunho, String codigoDoCupom) {
+        return enviar(clienteId, rascunho, codigoDoCupom, null);
+    }
+
+    /** Um resgate opcional do próprio cliente; toda recusa desfaz envio e vínculo. */
+    @Transactional
+    public UUID enviar(UUID clienteId, Pedido rascunho, String codigoDoCupom, String resgateId) {
+        return enviarComAutorizacao(clienteId, rascunho, codigoDoCupom, resgateId, precos -> true).orElseThrow();
+    }
+
+    /** F9: a decisão recebe os preços efetivos antes de qualquer gravação do pedido.
+     * A aplicação chamadora deve participar da mesma transação e nunca expor o predicado na UI. */
+    @Transactional
+    public Optional<UUID> enviarRecorrente(UUID clienteId, Pedido rascunho,
+            java.util.function.Predicate<Map<String, BigDecimal>> autorizar) {
+        return enviarRecorrente(clienteId, rascunho, null, autorizar);
+    }
+
+    @Transactional
+    public Optional<UUID> enviarRecorrente(UUID clienteId, Pedido rascunho, String resgateId,
+            java.util.function.Predicate<Map<String, BigDecimal>> autorizar) {
+        return enviarComAutorizacao(clienteId, rascunho, "", resgateId, autorizar);
+    }
+
+    private Optional<UUID> enviarComAutorizacao(UUID clienteId, Pedido rascunho, String codigoDoCupom,
+            String resgateId, java.util.function.Predicate<Map<String, BigDecimal>> autorizar) {
         if (!clienteId.toString().equals(rascunho.clienteId())) {
             throw new RegraDeNegocioException("pedido não encontrado para este cliente");
         }
@@ -137,6 +195,15 @@ public class PedidoClienteServicoAplicacao {
         Map<String, Produto> originais = exigirProdutosDoRascunho(itensDoRascunho);
         String origem = exigirUnidadeUnica(originais);
         List<Unidade> disponiveis = unidades.disponiveisParaEnvio(pedido.regiao());
+        if (pedido.retirada()) {
+            // A unidade física escolhida não pode ser trocada sem o consentimento do cliente.
+            disponiveis = disponiveis.stream()
+                    .filter(unidade -> unidade.id().equals(origem))
+                    .filter(unidade -> atendeModalidade(unidade, pedido.regiao(), true)).toList();
+            if (disponiveis.isEmpty()) {
+                throw new RegraDeNegocioException("a unidade escolhida para retirada não está disponível nesta região; revise o pedido");
+            }
+        }
         List<CatalogoDaUnidade> compativeis = disponiveis.stream().map(this::catalogoDaUnidade)
                 .filter(catalogo -> catalogo.fornece(originais))
                 .toList();
@@ -144,12 +211,18 @@ public class PedidoClienteServicoAplicacao {
                 .min(Comparator.comparing((CatalogoDaUnidade catalogo) -> !catalogo.unidade().id().equals(origem))
                         .thenComparing(CatalogoDaUnidade::unidade, prioridadeDaRegiao(pedido.regiao())));
 
+        if (pedido.retirada() && destino.isEmpty()) {
+            throw new RegraDeNegocioException("a unidade escolhida não dispõe de todos os produtos para retirada; revise o pedido");
+        }
+
         Map<String, Produto> catalogo = new LinkedHashMap<>();
+        Map<String, String> produtosEfetivos = new LinkedHashMap<>();
         for (ItemDoPedido item : itensDoRascunho) {
             Produto original = originais.get(item.produto());
             Produto produto = destino.map(unidade -> unidade.equivalente(original).orElseThrow()).orElse(original);
             String produtoId = produto.id().toString();
             catalogo.put(produtoId, produto);
+            produtosEfetivos.put(item.produto(), produtoId);
             pedido.adicionar(produtoId, item.quantidade());
         }
         if (disponiveis.isEmpty()) {
@@ -172,6 +245,25 @@ public class PedidoClienteServicoAplicacao {
                 ? Optional.empty()
                 : Optional.of(traduzir(() -> comCupom.preparar(comCupom(clienteId.toString(), pedido,
                         pedido.unidadeId(), pedido.itens(), codigoDoCupom))));
+        Map<String, BigDecimal> precosEfetivos = new LinkedHashMap<>();
+        for (int i = 0; i < itensDoRascunho.size(); i++) {
+            String original = itensDoRascunho.get(i).produto();
+            String efetivo = produtosEfetivos.get(original);
+            BigDecimal preco = preparado.isPresent()
+                    ? preparado.orElseThrow().montado().itens().stream()
+                        .filter(item -> item.produtoId().equals(efetivo)).findFirst().orElseThrow().precoUnitario()
+                    : catalogo.get(efetivo).precoVigenteEm(hoje);
+            precosEfetivos.put(original, preco);
+        }
+        if (!autorizar.test(Map.copyOf(precosEfetivos))) return Optional.empty();
+        if (resgateId != null && !resgateId.isBlank() && (fidelidade == null || preparado.isEmpty()))
+            throw new RegraDeNegocioException("não é possível aplicar recompensa neste pedido");
+        var recompensa = fidelidade == null ? Optional.<OfertaDaRecompensa>empty()
+                : traduzir(() -> fidelidade.preparar(clienteId.toString(), resgateId, pedido.unidadeId()));
+        if (recompensa.isPresent()) {
+            var envio = preparado.orElseThrow();
+            preparado = Optional.of(traduzir(() -> comCupom.comRecompensa(envio, recompensa.orElseThrow())));
+        }
         BigDecimal valor = preparado.map(envio -> envio.total().valorDoPedido()).orElse(total);
         List<PedidoDoCliente.Item> itens = pedido.itens().stream()
                 .map(item -> new PedidoDoCliente.Item(item.produto(), catalogo.get(item.produto()).nome(), item.quantidade()))
@@ -181,7 +273,17 @@ public class PedidoClienteServicoAplicacao {
             comCupom.gravar(envio);
             return envio;
         }));
-        return UUID.fromString(pedido.id());
+        recompensa.ifPresent(oferta -> traduzir(() -> {
+            fidelidade.vincular(clienteId.toString(), resgateId, pedido.id(), oferta);
+            return oferta;
+        }));
+        if (retiradas != null && pedido.retirada() && pedido.estado() == EstadoDoPedido.ENVIADO) {
+            traduzir(() -> {
+                retiradas.pedidoEnviado(pedido.id(), pedido.unidadeId(), true);
+                return pedido;
+            });
+        }
+        return Optional.of(UUID.fromString(pedido.id()));
     }
 
     /** Valores, cupom, prazo prometido e histórico do pedido do cliente (F10 RN 4 e RN 5, F11 RN 3). */
@@ -213,6 +315,8 @@ public class PedidoClienteServicoAplicacao {
         if (comCupom != null) {
             comCupom.aoCancelarPeloCliente(pedidoId.toString());
         }
+        if (fidelidade != null) fidelidade.liberar(pedidoId.toString(),
+                MotivoDaLiberacao.PEDIDO_CANCELADO);
     }
 
     private static RascunhoComCupom comCupom(String clienteId, Pedido pedido, String unidadeId, List<ItemDoPedido> itens,
@@ -223,12 +327,14 @@ public class PedidoClienteServicoAplicacao {
                 codigoDoCupom);
     }
 
-    /** As regras da F10 e da F11 chegam com a mensagem delas; a tela da F4 mostra a recusa da F4. */
+    /** As regras da F10, da F11 e da F14 chegam com a mensagem delas; a tela da F4 mostra a recusa da F4. */
     private static <T> T traduzir(Supplier<T> acao) {
         try {
             return acao.get();
         } catch (br.edu.cesar.filafood.dominio.cupom.RegraDeNegocioException
-                | br.edu.cesar.filafood.dominio.preparo.RegraDeNegocioException recusa) {
+                | br.edu.cesar.filafood.dominio.preparo.RegraDeNegocioException
+                | br.edu.cesar.filafood.dominio.retirada.RegraDeNegocioException
+                | br.edu.cesar.filafood.dominio.fidelidade.RegraDeNegocioException recusa) {
             throw new RegraDeNegocioException(recusa.getMessage());
         }
     }
@@ -264,6 +370,11 @@ public class PedidoClienteServicoAplicacao {
 
     private CatalogoDaUnidade catalogoDaUnidade(Unidade unidade) {
         return new CatalogoDaUnidade(unidade, produtos.daUnidade(unidade.id()).stream().filter(Produto::isAtivo).toList());
+    }
+
+    private static boolean atendeModalidade(Unidade unidade, String regiao, boolean retirada) {
+        return unidade.atende(regiao)
+                && (!retirada || unidade.regiao().equalsIgnoreCase(regiao.strip()));
     }
 
     private static Comparator<Unidade> prioridadeDaRegiao(String regiao) {

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FilaFood · Relatórios de vendas</title>
+<link rel="stylesheet" href="../estilo.css?v=3">
+</head>
+<body>
+<div class="casca">
+
+  <nav class="gui">
+    <div class="gui-linha">
+      <span class="gui-pontos"><i></i><i></i><i></i></span>
+      <span class="gui-titulo">Protótipo FilaFood</span>
+      <span class="gui-fluxo">F13 · vendas</span>
+      <span class="gui-dir">
+        <a class="b-nav" href="../index.html#fluxo-vendas">Mapa</a>
+        <span class="b-seta">·</span>
+        <a class="b-nav" href="painel.html">Painel de vendas</a>
+        <span class="b-seta">›</span>
+        <a class="b-nav b-nav-atual" href="relatorios.html">Relatórios de vendas</a>
+      </span>
+    </div>
+    <div class="gui-linha">
+      <span class="gui-rotulo">Estado da tela</span>
+      <span class="gui-estados">
+        <a class="b-estado b-estado-atual" href="relatorios.html">lista</a>
+        <a class="b-estado" href="relatorios-vazio.html">sem relatórios</a>
+        <a class="b-estado" href="relatorio-aberto.html">aberto</a>
+        <a class="b-estado" href="relatorio-confirmar-exclusao.html">confirmar exclusão</a>
+        <a class="b-estado" href="relatorio-excluido.html">excluído</a>
+      </span>
+      <span class="gui-dir"><a class="b-nav" href="painel.html">‹ Painel de vendas</a></span>
+    </div>
+  </nav>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="marca">
+      <div class="marca-selo">FF</div>
+      <div>
+        <div class="marca-nome">FilaFood</div>
+        <div class="marca-sub">rede de restaurantes</div>
+      </div>
+    </div>
+    <div class="topbar-pills">
+      <span class="pill pill-clara">Unidade: Boa Viagem</span>
+      <span class="pill pill-amarela">Gestor da unidade</span>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <div class="cabecalho">
+      <div>
+        <h1>Relatórios de vendas</h1>
+        <p class="subtitulo">Relatórios salvos da unidade Boa Viagem, do mais recente para o mais antigo.</p>
+      </div>
+      <div class="badges"><span class="badge badge-neutro">3 relatórios</span></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Nome</th><th>Período</th><th>Modalidade</th><th>Pedidos</th><th>Receita líquida</th><th class="acoes">Ações</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="destaque">Novembro 2026</td><td>01/11/2026 a 30/11/2026</td><td>todas</td><td>120</td><td>R$&nbsp;4.560,00</td><td class="acoes"><a href="relatorio-aberto.html">Abrir</a><a class="apagada" href="relatorio-confirmar-exclusao.html">Excluir</a></td></tr>
+        <tr><td class="destaque">Outubro 2026</td><td>01/10/2026 a 31/10/2026</td><td>todas</td><td>100</td><td>R$&nbsp;3.800,00</td><td class="acoes"><a href="relatorio-aberto.html">Abrir</a><a class="apagada" href="relatorio-confirmar-exclusao.html">Excluir</a></td></tr>
+        <tr><td class="destaque">Retirada em outubro</td><td>01/10/2026 a 31/10/2026</td><td>retirada</td><td>40</td><td>R$&nbsp;1.200,00</td><td class="acoes"><a href="relatorio-aberto.html">Abrir</a><a class="apagada" href="relatorio-confirmar-exclusao.html">Excluir</a></td></tr>
+      </tbody>
+    </table>
+    <div class="rodape">Cada unidade guarda no máximo 30 relatórios.</div>
+
+    <p class="anotacao"><b>Protótipo de alta fidelidade · Relatórios de vendas · estado lista</b> · F13 RN 7 (listar)</p>
+
+  </main>
+</div>
+</div>
+</body>
+</html>

@@ -7,6 +7,8 @@ import java.util.UUID;
 import br.edu.cesar.filafood.dominio.atendimento.Funcionario;
 
 public interface FuncionarioRepositorioAplicacao {
+    void excluir(UUID unidadeId, UUID funcionarioId);
+
     List<Funcionario> daUnidade(UUID unidadeId);
 
     Optional<Funcionario> porId(UUID unidadeId, UUID funcionarioId);

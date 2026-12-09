@@ -22,7 +22,7 @@ class FornecedorMapperTest {
         Fornecedor fornecedor = new Fornecedor(FornecedorId.novo(), "Mercado Central", "11.222.333/0001-81",
                 "(81) 3333-0002", "");
         fornecedor.incluirItem(pao, true, new BigDecimal("0.45"), new BigDecimal("20"), 4);
-        fornecedor.desativar();
+        fornecedor.desativar(false);
 
         Fornecedor volta = FornecedorMapper.paraDominio(FornecedorMapper.paraJpa(fornecedor));
 

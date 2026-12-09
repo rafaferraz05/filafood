@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
@@ -25,12 +26,20 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import jakarta.persistence.PersistenceException;
 
 import br.edu.cesar.filafood.dominio.compras.Fornecedor;
+import br.edu.cesar.filafood.dominio.compras.EstadoDaOrdem;
 import br.edu.cesar.filafood.dominio.compras.FornecedorId;
+import br.edu.cesar.filafood.dominio.compras.OrdemDeCompra;
+import br.edu.cesar.filafood.dominio.compras.OrdemDeCompraId;
 import br.edu.cesar.filafood.dominio.estoque.ficha.FichaTecnica;
 import br.edu.cesar.filafood.dominio.estoque.insumo.Insumo;
 import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.FornecedorJpa;
 import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.FornecedorMapper;
 import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.ItemCatalogoFornecedorJpa;
+import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.ItemOrdemCompraJpa;
+import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.OrdemCompraJpa;
+import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.OrdemCompraMapper;
+import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.OrdemCompraTransicaoJpa;
+import br.edu.cesar.filafood.infraestrutura.persistencia.jpa.compras.RecebimentoOrdemCompraJpa;
 
 /**
  * Migração, mapeamento e constraints contra um Postgres real (D-13). Usa Flyway + Hibernate direto
@@ -63,6 +72,10 @@ class EsquemaDoEstoqueIT {
         configuracao.addAnnotatedClass(ItemFichaTecnicaJpa.class);
         configuracao.addAnnotatedClass(FornecedorJpa.class);
         configuracao.addAnnotatedClass(ItemCatalogoFornecedorJpa.class);
+        configuracao.addAnnotatedClass(OrdemCompraJpa.class);
+        configuracao.addAnnotatedClass(ItemOrdemCompraJpa.class);
+        configuracao.addAnnotatedClass(OrdemCompraTransicaoJpa.class);
+        configuracao.addAnnotatedClass(RecebimentoOrdemCompraJpa.class);
         configuracao.setProperty("hibernate.connection.url", POSTGRES.getJdbcUrl());
         configuracao.setProperty("hibernate.connection.username", POSTGRES.getUsername());
         configuracao.setProperty("hibernate.connection.password", POSTGRES.getPassword());
@@ -240,6 +253,35 @@ class EsquemaDoEstoqueIT {
                 comando.setObject(3, insumoId);
                 assertThrows(SQLException.class, comando::executeUpdate);
             }
+        }
+    }
+
+    @Test
+    void persisteOrdemDeCompraComRecebimentoELeDeVolta() {
+        UUID insumoId = UUID.randomUUID();
+        Fornecedor fornecedor = new Fornecedor(FornecedorId.novo(), "Casa do Insumo", "45678901000175",
+                "", "pedidos@casadoinsumo.com.br");
+        fornecedor.incluirItem(insumoId, true, new BigDecimal("22.00"), new BigDecimal("5"), 2);
+        Instant criada = Instant.parse("2026-12-08T10:00:00Z");
+        OrdemDeCompra ordem = OrdemDeCompra.criar(OrdemDeCompraId.nova(), UNIDADE, fornecedor,
+                List.of(new OrdemDeCompra.ItemSolicitado(insumoId, true, new BigDecimal("10"))), criada);
+        ordem.enviar(criada.plusSeconds(60));
+        ordem.receber(ordem.itens().get(0).id(), new BigDecimal("4"), true, criada.plusSeconds(120));
+        try (Session sessao = fabrica.openSession()) {
+            sessao.beginTransaction();
+            sessao.persist(new InsumoJpa(insumoId, UUID.fromString(UNIDADE), "Carne de ordem", "kg",
+                    new BigDecimal("5.000"), 2, "ATIVO"));
+            sessao.persist(FornecedorMapper.paraJpa(fornecedor));
+            sessao.persist(OrdemCompraMapper.paraJpa(ordem));
+            sessao.getTransaction().commit();
+        }
+
+        try (Session sessao = fabrica.openSession()) {
+            OrdemDeCompra volta = OrdemCompraMapper.paraDominio(sessao.find(OrdemCompraJpa.class, ordem.id().valor()));
+            assertEquals(EstadoDaOrdem.RECEBIDA_PARCIALMENTE, volta.estado());
+            assertEquals(ordem.transicoes(), volta.transicoes());
+            assertEquals(ordem.recebimentos(), volta.recebimentos());
+            assertEquals(0, new BigDecimal("6").compareTo(volta.itens().get(0).pendente()));
         }
     }
 

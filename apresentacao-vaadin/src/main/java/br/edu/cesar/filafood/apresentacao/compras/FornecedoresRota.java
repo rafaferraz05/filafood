@@ -520,7 +520,7 @@ public class FornecedoresRota extends Div {
         return algarismos;
     }
 
-    private static BigDecimal numero(String valor, String campo) {
+    static BigDecimal numero(String valor, String campo) {
         if (valor == null || valor.isBlank()) {
             throw new IllegalArgumentException("informe " + campo);
         }

@@ -3,8 +3,8 @@ package br.edu.cesar.filafood.aplicacao.estoque.produto;
 import java.util.List;
 
 /**
- * Porta de leitura do cardápio. O cardápio é da F6; até ela existir, o adaptador lê a tabela de
- * referência `produto` (ADR 0011).
+ * Porta de leitura do cardápio (F6). Implementada por `CardapioParaOEstoque`, que lê os produtos
+ * pela porta `ProdutosDoCardapio`; o id é o mesmo do item do pedido.
  */
 public interface ProdutoRepositorioAplicacao {
 

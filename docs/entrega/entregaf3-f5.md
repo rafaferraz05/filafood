@@ -4,6 +4,8 @@ Esta é a entrega de Rafael Ferraz Silva para Unidades (F3, baixa), Pedido do cl
 (F4, média) e Funcionários (F5, baixa). A [rastreabilidade](rastreabilidade-f3-f5.md) liga
 cada história à regra, ao Cucumber, ao código e à tela.
 
+O [registro de uso de IA de Rafael](../../DIARIO-IA.md#parte-2-rafael-ferraz-silva-f3-f4-e-f5) descreve os pedidos feitos à IA e as decisões tomadas.
+
 ## 1. Os quatro níveis do DDD
 
 | Nível | Onde conferir |
@@ -113,6 +115,11 @@ abrir a fila de outra unidade, inclusive quando ela estiver pausada e tiver pedi
    **Regiões adicionais**, informe os bairros que a unidade atende, separados por vírgulas.
    Salve e abra os detalhes para conferir. Em **Meu pedido**, a primeira sugestão é a unidade da
    região principal. Depois de adicionar itens, remova todos antes de trocar de unidade.
+9. **Excluir cadastro.** Em **Unidades** ou **Funcionários**, clique em **Excluir** e confirme.
+   A unidade só pode ser excluída quando não houver pedido enviado, em preparo, aguardando
+   retirada ou com entrega pendente ou em andamento. O gestor pode excluir um funcionário
+   da própria unidade mesmo com pedidos na fila. O cadastro excluído sai das listas e o
+   histórico é preservado. Use uma unidade e um funcionário criados para a demonstração.
 
 ## 5. Como repetir os testes
 

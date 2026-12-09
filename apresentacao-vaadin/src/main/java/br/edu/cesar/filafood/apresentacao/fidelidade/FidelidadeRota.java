@@ -1,5 +1,7 @@
 package br.edu.cesar.filafood.apresentacao.fidelidade;
 
+import br.edu.cesar.filafood.apresentacao.atendimento.pedido.MeuPedidoRota;
+
 import br.edu.cesar.filafood.apresentacao.layout.*;
 import br.edu.cesar.filafood.aplicacao.fidelidade.FidelidadeServicoAplicacao;
 import br.edu.cesar.filafood.dominio.fidelidade.*;
@@ -10,7 +12,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.UUID;
-import org.springframework.core.env.Environment;
+import br.edu.cesar.filafood.apresentacao.atendimento.pedido.SessaoDoCliente;
 
 @Route(value = "fidelidade", layout = MainLayout.class)
 @PageTitle("FilaFood — Minha fidelidade")
@@ -18,23 +20,20 @@ public class FidelidadeRota extends Div {
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
             .withZone(ZoneId.of("America/Recife"));
     private final FidelidadeServicoAplicacao servico;
-    private final Environment ambiente;
+    private final SessaoDoCliente cliente;
     private final Paragraph aviso = new Paragraph();
     private final Div conteudo = new Div();
 
-    public FidelidadeRota(FidelidadeServicoAplicacao servico, Environment ambiente) {
-        this.servico = servico; this.ambiente = ambiente;
+    public FidelidadeRota(FidelidadeServicoAplicacao servico, SessaoDoCliente cliente) {
+        this.servico = servico; this.cliente = cliente;
         add(new Cabecalho("Minha fidelidade", "Saldo, recompensas e histórico de pontos."));
-        if (!DemonstracaoDaFidelidade.habilitada(ambiente)) {
-            add(new Paragraph("Esta tela está disponível apenas na demonstração local (perfil dev).")); return;
-        }
-        add(new Paragraph("Cliente de demonstração: " + DemonstracaoDaFidelidade.CLIENTE), aviso,
+        add(new Paragraph("Conta vinculada aos pedidos desta sessão."), aviso,
+                new RouterLink("Montar pedido com recompensa", MeuPedidoRota.class),
                 Acao.claro("Atualizar", this::recarregar), conteudo);
         recarregar();
     }
     private void recarregar() {
-        DemonstracaoDaFidelidade.exigir(ambiente);
-        var conta = servico.consultarConta(DemonstracaoDaFidelidade.CLIENTE);
+        var conta = servico.consultarConta(cliente.id().toString());
         conteudo.removeAll();
         conteudo.add(new H2(conta.saldo() + " pontos disponíveis"));
         var catalogo = new Tabela("Recompensa", "Quantidade", "Custo", "Ação");
@@ -74,12 +73,12 @@ public class FidelidadeRota extends Div {
         // A chave nasce ao abrir a confirmação e permanece a mesma em caso de nova tentativa.
         String id = UUID.randomUUID().toString();
         confirmar("Resgatar " + oferta.nome() + " por " + oferta.custoEmPontos() + " pontos?",
-                () -> servico.resgatar(DemonstracaoDaFidelidade.CLIENTE, id, oferta.recompensaId()),
+                () -> servico.resgatar(cliente.id().toString(), id, oferta.recompensaId()),
                 "Resgate registrado. A recompensa está pendente de vinculação a um pedido.");
     }
     private void confirmarCancelamento(Resgate resgate) {
         confirmar("Cancelar este resgate e devolver " + resgate.oferta().custoEmPontos() + " pontos?",
-                () -> servico.cancelarResgate(DemonstracaoDaFidelidade.CLIENTE, resgate.id()),
+                () -> servico.cancelarResgate(cliente.id().toString(), resgate.id()),
                 "Cancelamento processado. Os pontos foram devolvidos uma única vez.");
     }
     private void confirmar(String pergunta, Runnable acao, String sucesso) {
@@ -89,7 +88,7 @@ public class FidelidadeRota extends Div {
         var confirmar = Acao.primario("Confirmar", () -> {
             if (concluida[0]) return;
             try {
-                DemonstracaoDaFidelidade.exigir(ambiente); acao.run(); concluida[0] = true;
+                acao.run(); concluida[0] = true;
                 dialogo.close(); aviso.setText(sucesso); recarregar();
             } catch (RegraDeNegocioException e) { erro.setText(e.getMessage()); }
         });

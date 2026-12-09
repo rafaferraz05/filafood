@@ -70,8 +70,14 @@ public class Fornecedor {
         this.email = emailLimpo;
     }
 
-    /** Desativa sem perder o cadastro nem o catálogo. Ordens abertas entram com a RN 5. */
-    public void desativar() {
+    /**
+     * Desativa sem perder o cadastro nem o catálogo (RN 1). Quem sabe se há ordem aberta (enviada ou
+     * recebida parcialmente) é o caso de uso, pela porta {@link OrdensDeCompra}.
+     */
+    public void desativar(boolean temOrdemAberta) {
+        if (temOrdemAberta) {
+            throw new RegraDeNegocioException("o fornecedor tem ordem de compra aberta");
+        }
         ativo = false;
     }
 

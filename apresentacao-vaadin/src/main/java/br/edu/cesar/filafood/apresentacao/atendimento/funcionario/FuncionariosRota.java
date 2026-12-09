@@ -119,6 +119,7 @@ public class FuncionariosRota extends Div {
         Div acoes = new Div(Acao.link("Editar", () -> tentar(aviso, () -> abrirFormulario(unidade,
                 gestao.obter(unidade.id(), funcionario.id())))));
         acoes.addClassName("acoes");
+        acoes.add(Acao.apagada("Excluir", () -> confirmarExclusao(unidade, funcionario)));
         if (funcionario.ativo()) {
             acoes.add(Acao.apagada("Desativar", () -> confirmarDesativacao(unidade, funcionario)));
         } else {
@@ -168,6 +169,16 @@ public class FuncionariosRota extends Div {
                 gestao.cadastrar(unidade.id(), dados);
             }
         }, editando ? "Funcionário atualizado." : "Funcionário cadastrado.")));
+        dialog.open();
+    }
+
+    private void confirmarExclusao(UnidadeResumo unidade, FuncionarioResumo funcionario) {
+        Dialog dialog = dialogo("Excluir funcionário");
+        Paragraph erro = erroDoDialogo();
+        dialog.add(erro, new Paragraph("Excluir " + funcionario.nome()
+                + "? O cadastro sairá da lista. O histórico será preservado."));
+        dialog.getFooter().add(Acao.claro("Voltar", dialog::close), Acao.perigo("Confirmar exclusão", () ->
+                executar(dialog, erro, () -> gestao.excluir(unidade.id(), funcionario.id()), "Funcionário excluído.")));
         dialog.open();
     }
 
