@@ -21,6 +21,7 @@ import br.edu.cesar.filafood.apresentacao.atendimento.unidade.UnidadesRota;
 import br.edu.cesar.filafood.apresentacao.avaliacao.AvaliacoesDaUnidadeRota;
 import br.edu.cesar.filafood.apresentacao.cardapio.CardapioRota;
 import br.edu.cesar.filafood.apresentacao.compras.FornecedoresRota;
+import br.edu.cesar.filafood.apresentacao.compras.OrdensDeCompraRota;
 import br.edu.cesar.filafood.apresentacao.compras.SugestoesDeCompraRota;
 import br.edu.cesar.filafood.apresentacao.cupom.CuponsRota;
 import br.edu.cesar.filafood.apresentacao.cupom.PedidosDaUnidadeRota;
@@ -59,6 +60,7 @@ public enum TelaDoMenu {
     CARDAPIO("Cardápio", "cardapio", CardapioRota.class, ADMINISTRADOR, GESTOR),
     FORNECEDORES("Fornecedores", "fornecedores", FornecedoresRota.class, GESTOR),
     COMPRAS("Compras", "compras", SugestoesDeCompraRota.class, GESTOR),
+    ORDENS_DE_COMPRA("Ordens de compra", "ordens-de-compra", OrdensDeCompraRota.class, GESTOR),
     PREPARO("Preparo do pedido", "preparo", PreparoRota.class, COZINHA),
     FILA_DE_PREPARO("Fila de preparo", "fila-de-preparo", FilaDePreparoRota.class, COZINHA),
     ENTREGADORES("Entregadores", "entregadores", EntregadoresRota.class, GESTOR),

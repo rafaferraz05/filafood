@@ -13,6 +13,8 @@ import br.edu.cesar.filafood.aplicacao.estoque.Quantidade;
 import br.edu.cesar.filafood.dominio.compras.EscolhaDoFornecedor;
 import br.edu.cesar.filafood.dominio.compras.Fornecedor;
 import br.edu.cesar.filafood.dominio.compras.Fornecedores;
+import br.edu.cesar.filafood.dominio.compras.OrdemDeCompra;
+import br.edu.cesar.filafood.dominio.compras.OrdensDeCompra;
 import br.edu.cesar.filafood.dominio.compras.RegraDeNegocioException;
 import br.edu.cesar.filafood.dominio.compras.SugestaoDeCompra;
 import br.edu.cesar.filafood.dominio.estoque.insumo.Insumo;
@@ -27,25 +29,23 @@ import br.edu.cesar.filafood.dominio.estoque.reposicao.PoliticaDeReposicao;
  * prazo limite da escolha. As ofertas são os itens de catálogo cadastrados para cada fornecedor. As
  * contas ficam no domínio de compras; este caso de uso só cruza os dois contextos por id.
  *
- * <p>A sugestão apenas informa: nenhuma ordem de compra é criada (RN 3).
+ * <p>A quantidade em ordens abertas é o pendente das ordens enviadas ou recebidas parcialmente da
+ * unidade (RN 5). A sugestão apenas informa: nenhuma ordem de compra é criada sem o gestor (RN 3).
  */
 @Service
 public class SugerirCompras {
 
-    /**
-     * Quantidade em ordens abertas. A ordem de compra (RN 5) ainda não existe nesta entrega, então não há
-     * ordem enviada ou recebida parcialmente a descontar.
-     */
-    private static final BigDecimal SEM_ORDENS_ABERTAS = BigDecimal.ZERO;
-
     private final Fornecedores fornecedores;
     private final InsumoRepositorio insumos;
     private final PoliticaDeReposicao politica;
+    private final OrdensDeCompra ordens;
 
-    public SugerirCompras(Fornecedores fornecedores, InsumoRepositorio insumos, PoliticaDeReposicao politica) {
+    public SugerirCompras(Fornecedores fornecedores, InsumoRepositorio insumos, PoliticaDeReposicao politica,
+            OrdensDeCompra ordens) {
         this.fornecedores = fornecedores;
         this.insumos = insumos;
         this.politica = politica;
+        this.ordens = ordens;
     }
 
     @Transactional(readOnly = true)
@@ -55,18 +55,27 @@ public class SugerirCompras {
         }
         LocalDate hoje = LocalDate.now();
         List<Fornecedor> todos = fornecedores.todos();
+        List<OrdemDeCompra> daUnidade = ordens.daUnidade(unidadeId);
         return insumos.doEstoqueDaUnidade(unidadeId).stream()
                 .filter(insumo -> politica.estaARepor(insumo, hoje))
                 .sorted(Comparator.comparing(Insumo::nome, String.CASE_INSENSITIVE_ORDER))
-                .map(insumo -> sugerir(insumo, cobertura, hoje, todos))
+                .map(insumo -> sugerir(insumo, cobertura, hoje, todos, emOrdensAbertas(insumo, daUnidade)))
                 .toList();
     }
 
-    private SugestaoDeCompraDetalhe sugerir(Insumo insumo, int cobertura, LocalDate hoje, List<Fornecedor> todos) {
+    /** Soma, para o insumo, a quantidade ainda não recebida nas ordens enviadas ou recebidas parcialmente. */
+    private static BigDecimal emOrdensAbertas(Insumo insumo, List<OrdemDeCompra> daUnidade) {
+        return daUnidade.stream()
+                .map(ordem -> ordem.pendenteEmAberto(insumo.id().valor()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private SugestaoDeCompraDetalhe sugerir(Insumo insumo, int cobertura, LocalDate hoje, List<Fornecedor> todos,
+            BigDecimal abertas) {
         BigDecimal pontoDePedido = politica.pontoDePedido(insumo, hoje);
         BigDecimal consumo = insumo.consumoMedioDiario(hoje);
         SugestaoDeCompra.Resultado sugestao = SugestaoDeCompra.calcular(pontoDePedido, consumo, cobertura,
-                insumo.saldo(), SEM_ORDENS_ABERTAS);
+                insumo.saldo(), abertas);
 
         int prazoLimite = insumo.prazoDeEntregaEmDias();
         EscolhaDoFornecedor.Resultado escolha = sugestao.haSugestao()
@@ -85,7 +94,7 @@ public class SugerirCompras {
                 Quantidade.escala(insumo.saldo()),
                 Quantidade.escala(pontoDePedido),
                 Quantidade.escala(consumo),
-                Quantidade.escala(SEM_ORDENS_ABERTAS),
+                Quantidade.escala(abertas),
                 cobertura,
                 prazoLimite,
                 sugestao.quantidadeBruta(),

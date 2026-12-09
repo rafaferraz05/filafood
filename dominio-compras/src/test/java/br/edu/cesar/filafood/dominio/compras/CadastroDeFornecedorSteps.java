@@ -36,7 +36,7 @@ public class CadastroDeFornecedorSteps {
 
     @Quando("o gestor desativa o fornecedor")
     public void desativar() {
-        mundo.fornecedor.desativar();
+        mundo.tentar(() -> mundo.fornecedor.desativar(mundo.temOrdemAberta()));
     }
 
     @Quando("o gestor reativa o fornecedor")

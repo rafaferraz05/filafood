@@ -13,10 +13,14 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import br.edu.cesar.filafood.aplicacao.estoque.movimentacao.EntradaDeInsumoServicoAplicacao;
 import br.edu.cesar.filafood.dominio.compras.Cnpj;
 import br.edu.cesar.filafood.dominio.compras.Fornecedor;
 import br.edu.cesar.filafood.dominio.compras.FornecedorId;
 import br.edu.cesar.filafood.dominio.compras.Fornecedores;
+import br.edu.cesar.filafood.dominio.compras.OrdemDeCompra;
+import br.edu.cesar.filafood.dominio.compras.OrdemDeCompraId;
+import br.edu.cesar.filafood.dominio.compras.OrdensDeCompra;
 import br.edu.cesar.filafood.dominio.compras.RegraDeNegocioException;
 import br.edu.cesar.filafood.dominio.estoque.insumo.Insumo;
 import br.edu.cesar.filafood.dominio.estoque.insumo.InsumoId;
@@ -33,15 +37,21 @@ class FluxoDeComprasTest {
 
     private final FornecedoresEmMemoria fornecedores = new FornecedoresEmMemoria();
     private final InsumosEmMemoria insumos = new InsumosEmMemoria();
+    private final OrdensEmMemoria ordens = new OrdensEmMemoria();
 
     private final CadastrarFornecedor cadastrar = new CadastrarFornecedor(fornecedores);
     private final EditarFornecedor editar = new EditarFornecedor(fornecedores);
-    private final AlterarEstadoDoFornecedor estado = new AlterarEstadoDoFornecedor(fornecedores);
+    private final AlterarEstadoDoFornecedor estado = new AlterarEstadoDoFornecedor(fornecedores, ordens);
     private final IncluirItemNoCatalogo incluir = new IncluirItemNoCatalogo(fornecedores, insumos);
     private final AlterarItemDoCatalogo alterarItem = new AlterarItemDoCatalogo(fornecedores);
     private final ListarFornecedores listar = new ListarFornecedores(fornecedores, insumos);
     private final SugerirCompras sugerir = new SugerirCompras(fornecedores, insumos,
-            new ConsumoMedioSobrePrazoEEstoqueMinimo());
+            new ConsumoMedioSobrePrazoEEstoqueMinimo(), ordens);
+    private final CriarOrdemDeCompra criarOrdem = new CriarOrdemDeCompra(fornecedores, ordens, insumos);
+    private final AlterarOrdemDeCompra alterarOrdem = new AlterarOrdemDeCompra(ordens, fornecedores, insumos);
+    private final ReceberItemDaOrdem receber = new ReceberItemDaOrdem(ordens, insumos,
+            new EntradaDeInsumoServicoAplicacao(insumos));
+    private final ListarOrdensDeCompra listarOrdens = new ListarOrdensDeCompra(ordens, fornecedores, insumos);
 
     @Test
     void sugereCompraDoInsumoRealEscolhendoPeloCatalogoCadastrado() {
@@ -150,6 +160,65 @@ class FluxoDeComprasTest {
         assertEquals("Alimentos Recife Ltda", fornecedores.porId(FornecedorId.de(recife)).orElseThrow().nome());
     }
 
+    @Test
+    void ordemEnviadaContaComoAbertaEORecebimentoEntraNoEstoqueComOCustoDaOrdem() {
+        // Pão: saldo 15, consumo 0,5/dia, ponto de pedido 21,5 (mesmo cenário do teste acima).
+        Insumo pao = insumo("Pão", "un", "20", 3);
+        pao.receber(new BigDecimal("30"), new BigDecimal("0.50"));
+        pao.consumir(new BigDecimal("15"), "pedido #1");
+        insumos.salvar(pao);
+        String recife = fornecedor("Alimentos Recife", "11222333000181");
+        item(recife, pao, "0.50", "10", 3);
+
+        String ordemId = criarOrdem.executar(new NovaOrdemDeCompra(UNIDADE, recife,
+                List.of(new ItemParaOrdem(pao.id().toString(), new BigDecimal("10")))));
+        // O preço da ordem fica gravado: mudar o catálogo depois não altera a ordem (RN 2 e RN 5).
+        alterarItem.executar(new AlteracaoDeItemDoCatalogo(recife,
+                fornecedores.porId(FornecedorId.de(recife)).orElseThrow().catalogo().get(0).id(),
+                new BigDecimal("0.60"), new BigDecimal("10"), 3));
+        assertEquals(0, new BigDecimal("0").compareTo(sugerir.executar(UNIDADE, 5).get(0).emOrdensAbertas()),
+                "ordem em rascunho não conta como aberta");
+
+        alterarOrdem.enviar(ordemId);
+        SugestaoDeCompraDetalhe comOrdemEnviada = sugerir.executar(UNIDADE, 5).get(0);
+        assertEquals(0, new BigDecimal("10").compareTo(comOrdemEnviada.emOrdensAbertas()));
+        // 21,5 + 0,5 × 5 − 15 − 10 = −1 → sem sugestão
+        assertFalse(comOrdemEnviada.haSugestao());
+
+        RegraDeNegocioException comOrdemAberta = assertThrows(RegraDeNegocioException.class,
+                () -> estado.desativar(recife));
+        assertEquals("o fornecedor tem ordem de compra aberta", comOrdemAberta.getMessage());
+
+        UUID itemDaOrdem = listarOrdens.executar(UNIDADE).get(0).itens().get(0).itemId();
+        receber.executar(new RecebimentoDeItem(ordemId, itemDaOrdem, new BigDecimal("4")));
+
+        assertEquals(0, new BigDecimal("19").compareTo(insumos.porId(pao.id()).orElseThrow().saldo()),
+                "o recebimento gera a entrada por compra na F1");
+        OrdemDeCompraDetalhe parcial = listarOrdens.executar(UNIDADE).get(0);
+        assertEquals("recebida parcialmente", parcial.estado());
+        assertEquals(0, new BigDecimal("0.50").compareTo(parcial.recebimentos().get(0).custoUnitario()),
+                "a entrada usa o custo gravado na ordem, não o preço novo do catálogo");
+        assertEquals(0, new BigDecimal("6").compareTo(sugerir.executar(UNIDADE, 5).get(0).emOrdensAbertas()));
+
+        RegraDeNegocioException acimaDoPendente = assertThrows(RegraDeNegocioException.class,
+                () -> receber.executar(new RecebimentoDeItem(ordemId, itemDaOrdem, new BigDecimal("7"))));
+        assertEquals("a quantidade recebida ultrapassa a pendente do item", acimaDoPendente.getMessage());
+        assertEquals(0, new BigDecimal("19").compareTo(insumos.porId(pao.id()).orElseThrow().saldo()));
+
+        receber.executar(new RecebimentoDeItem(ordemId, itemDaOrdem, new BigDecimal("6")));
+        OrdemDeCompraDetalhe recebida = listarOrdens.executar(UNIDADE).get(0);
+        assertEquals("recebida", recebida.estado());
+        assertEquals(List.of("rascunho", "enviada", "recebida parcialmente", "recebida"),
+                recebida.transicoes().stream().map(OrdemDeCompraDetalhe.Transicao::estado).toList());
+        assertEquals(0, new BigDecimal("25").compareTo(insumos.porId(pao.id()).orElseThrow().saldo()));
+
+        estado.desativar(recife);
+        RegraDeNegocioException inativo = assertThrows(RegraDeNegocioException.class,
+                () -> criarOrdem.executar(new NovaOrdemDeCompra(UNIDADE, recife,
+                        List.of(new ItemParaOrdem(pao.id().toString(), new BigDecimal("10"))))));
+        assertEquals("o fornecedor está inativo", inativo.getMessage());
+    }
+
     private Insumo insumo(String nome, String medida, String minimo, int prazo) {
         return new Insumo(InsumoId.novo(), UNIDADE, nome, medida, new BigDecimal(minimo), prazo);
     }
@@ -212,6 +281,31 @@ class FluxoDeComprasTest {
         @Override
         public void salvar(Insumo insumo) {
             dados.put(insumo.id(), insumo);
+        }
+    }
+
+    private static final class OrdensEmMemoria implements OrdensDeCompra {
+        private final Map<OrdemDeCompraId, OrdemDeCompra> dados = new LinkedHashMap<>();
+
+        @Override
+        public Optional<OrdemDeCompra> porId(OrdemDeCompraId id) {
+            return Optional.ofNullable(dados.get(id));
+        }
+
+        @Override
+        public List<OrdemDeCompra> daUnidade(String unidadeId) {
+            return dados.values().stream().filter(o -> o.unidadeId().equals(unidadeId)).toList();
+        }
+
+        @Override
+        public boolean existeAbertaDoFornecedor(FornecedorId fornecedorId) {
+            return dados.values().stream()
+                    .anyMatch(o -> o.fornecedorId().equals(fornecedorId) && o.estado().aberta());
+        }
+
+        @Override
+        public void salvar(OrdemDeCompra ordem) {
+            dados.put(ordem.id(), ordem);
         }
     }
 }

@@ -12,6 +12,7 @@ import com.vaadin.flow.component.html.Input;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 
@@ -23,6 +24,9 @@ import br.edu.cesar.filafood.apresentacao.layout.Campo;
 import br.edu.cesar.filafood.apresentacao.layout.Entradas;
 import br.edu.cesar.filafood.apresentacao.layout.MainLayout;
 import br.edu.cesar.filafood.apresentacao.layout.Tabela;
+import br.edu.cesar.filafood.aplicacao.compras.CriarOrdemDeCompra;
+import br.edu.cesar.filafood.aplicacao.compras.ItemParaOrdem;
+import br.edu.cesar.filafood.aplicacao.compras.NovaOrdemDeCompra;
 import br.edu.cesar.filafood.aplicacao.compras.OfertaComparada;
 import br.edu.cesar.filafood.aplicacao.compras.SugerirCompras;
 import br.edu.cesar.filafood.aplicacao.compras.SugestaoDeCompraDetalhe;
@@ -39,9 +43,10 @@ public class SugestoesDeCompraRota extends Div {
     private static final String RODAPE = "A sugestão é informativa: nenhuma ordem de compra é criada sem confirmação "
             + "do gestor. Comparam-se os fornecedores ativos que têm o insumo no catálogo; a quantidade é arredondada "
             + "ao mínimo de cada um antes do custo total, e só concorrem os que entregam dentro do prazo do insumo. "
-            + "As ordens abertas contam zero enquanto a ordem de compra (RN 5) não entra no sistema.";
+            + "Ordens abertas são o que ainda falta receber das ordens enviadas ou recebidas parcialmente.";
 
     private final SugerirCompras sugerir;
+    private final CriarOrdemDeCompra criarOrdem;
 
     private final Cabecalho cabecalho = new Cabecalho("Sugestões de compra",
             "Insumos a repor da unidade " + UnidadeDeDemonstracao.NOME
@@ -54,19 +59,22 @@ public class SugestoesDeCompraRota extends Div {
     private int coberturaAtual = COBERTURA_PADRAO;
     private String insumoSelecionadoId;
 
-    public SugestoesDeCompraRota(SugerirCompras sugerir) {
+    public SugestoesDeCompraRota(SugerirCompras sugerir, CriarOrdemDeCompra criarOrdem) {
         this.sugerir = sugerir;
+        this.criarOrdem = criarOrdem;
 
         aviso.setVisible(false);
         cobertura.setValue(String.valueOf(COBERTURA_PADRAO));
 
         RouterLink fornecedores = new RouterLink("Gerenciar fornecedores e catálogo", FornecedoresRota.class);
         fornecedores.addClassNames("btn", "btn-claro");
+        RouterLink ordens = new RouterLink("Ordens de compra", OrdensDeCompraRota.class);
+        ordens.addClassNames("btn", "btn-claro");
 
         Div barra = new Div();
         barra.addClassName("barra");
         barra.add(new Campo("Cobertura (dias)", cobertura), Acao.primario("Recalcular", this::recalcular),
-                fornecedores);
+                fornecedores, ordens);
 
         Paragraph rodape = new Paragraph(RODAPE);
         rodape.addClassName("rodape");
@@ -110,7 +118,7 @@ public class SugestoesDeCompraRota extends Div {
                 .filter(s -> s.haSugestao() && s.fornecedorEscolhido() == null).count();
         cabecalho.badges(
                 sugestoes.isEmpty() ? Badge.ok("nenhum insumo a repor") : Badge.repor(sugestoes.size() + " a repor"),
-                Badge.neutro("nenhuma ordem criada"));
+                Badge.neutro("a ordem só nasce com a confirmação do gestor"));
 
         conteudoDinamico.removeAll();
         conteudoDinamico.add(cardKpis(comSugestao, comAtraso, semFornecedor), cardSugestoes());
@@ -126,7 +134,7 @@ public class SugestoesDeCompraRota extends Div {
         kpis.add(
                 kpi("Insumos a repor", String.valueOf(sugestoes.size()), "ativos, saldo no ponto de pedido"),
                 kpi("Cobertura", dias(coberturaAtual), "dias de consumo além do ponto"),
-                kpi("Sugestões", String.valueOf(comSugestao), "nenhuma ordem criada"),
+                kpi("Sugestões", String.valueOf(comSugestao), "nenhuma ordem criada sozinha"),
                 kpi("Com atraso previsto", String.valueOf(comAtraso), "nenhum fornecedor no prazo"),
                 kpi("Sem fornecedor", String.valueOf(semFornecedor), "insumo fora dos catálogos"));
         Div card = new Div();
@@ -272,15 +280,36 @@ public class SugestoesDeCompraRota extends Div {
         }
         card.add(tabela);
 
+        Div corpo = new Div();
+        corpo.addClassName("card-corpo");
         if (s.atraso()) {
-            Div corpo = new Div();
-            corpo.addClassName("card-corpo");
             corpo.add(new Paragraph("Nenhum fornecedor entrega em até " + dias(s.prazoLimiteEmDias())
                     + ". Foi escolhido o de menor prazo, " + s.fornecedorEscolhido() + ", com atraso previsto de "
                     + dias(s.diasDeAtraso()) + "."));
+        }
+        s.ofertas().stream().filter(OfertaComparada::escolhida).findFirst().ifPresent(escolhida -> {
+            Div acoes = new Div();
+            acoes.addClassName("acoes-form");
+            acoes.add(Acao.primario("Criar ordem em rascunho: " + quantidade(s.quantidadeSugerida()) + " "
+                    + s.unidadeDeMedida() + " com " + escolhida.fornecedor(), () -> criarOrdem(s, escolhida)));
+            corpo.add(acoes);
+        });
+        if (corpo.getChildren().findAny().isPresent()) {
             card.add(corpo);
         }
         return card;
+    }
+
+    /** Confirmação do gestor (RN 3): a sugestão vira uma ordem em rascunho, ainda editável antes do envio. */
+    private void criarOrdem(SugestaoDeCompraDetalhe s, OfertaComparada escolhida) {
+        try {
+            String ordemId = criarOrdem.executar(new NovaOrdemDeCompra(UnidadeDeDemonstracao.ID,
+                    escolhida.fornecedorId(), List.of(new ItemParaOrdem(s.insumoId(), s.quantidadeSugerida()))));
+            getUI().ifPresent(ui -> ui.navigate("ordens-de-compra",
+                    QueryParameters.of(OrdensDeCompraRota.PARAMETRO_ORDEM, ordemId)));
+        } catch (IllegalArgumentException excecao) {
+            mostrarAviso(excecao.getMessage(), false);
+        }
     }
 
     private Component resultado(OfertaComparada oferta, SugestaoDeCompraDetalhe s) {
