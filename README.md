@@ -307,9 +307,13 @@ Os prompts, o que foi aceito, rejeitado ou corrigido e por quê estão na seçã
 | Mapa da história do usuário | [`docs/historia-do-usuario.md`](docs/historia-do-usuario.md) | preliminar |
 | Protótipos de alta fidelidade | `docs/prototipos/` | preliminar |
 | Funcionalidades e regras de negócio | [`docs/funcionalidades.md`](docs/funcionalidades.md) | tático |
-| Mapa de contextos e modelos do domínio | [`filafood.cml`](filafood.cml) | estratégico (Atendimento e integrações) e tático (F1–F5, F8–F11) |
+| Mapa de contextos e modelos do domínio | [`filafood.cml`](filafood.cml) | estratégico (Atendimento e integrações) e tático (F1–F6, F8–F11) |
+| Guias de F1 e F2 | [Guia F1](docs/entrega/entregaf1.md) e [guia F2](docs/entrega/entregaf2.md) | operacional |
 | Guia de demonstração e validação de Atendimento | [Guia F3–F5](docs/entrega/entregaf3-f5.md) e [rastreabilidade](docs/entrega/rastreabilidade-f3-f5.md) | operacional |
 | Guia de demonstração de cupom e fila de preparo | [Guia F10–F11](docs/entrega/entregaf10-f11.md) e [rastreabilidade](docs/entrega/rastreabilidade-f10-f11.md) | operacional |
+| Integração de fidelidade e recorrência | [F8](docs/entrega/entregaf8-integracao.md) e [F9](docs/entrega/entregaf9-integracao.md) | operacional |
+| Regras de avaliação, vendas e retirada | [`docs/funcionalidades.md`](docs/funcionalidades.md) (F12–F14) | tático |
+| Comparação com o modelo de referência | [`docs/entrega/comparacao-com-sgb.md`](docs/entrega/comparacao-com-sgb.md) | estrutural |
 | Decisões de arquitetura (ADRs) | [`docs/adr/`](docs/adr/) | estrutural |
 | Diário de uso da IA | [`DIARIO-IA.md`](DIARIO-IA.md) | — |
 
@@ -342,9 +346,9 @@ telas do perfil atual e oferece **Trocar perfil** para voltar à seleção.
 
 | Perfil | Telas |
 | --- | --- |
-| Cliente | Meu pedido, Meus pedidos e Minha fidelidade |
-| Gestor da unidade | Funcionários, Insumos, Ficha técnica, Cardápio, Fornecedores, Compras, Entregadores, Zonas e taxas, Despacho e entregas e Recompensas |
-| Atendente ou cozinheiro | Preparo do pedido |
+| Cliente | Meu pedido, Meus pedidos, Meus planos e Minha fidelidade; a avaliação é aberta pelo pedido concluído |
+| Gestor da unidade | Funcionários, Insumos, Ficha técnica, Cardápio, Fornecedores, Compras, Ordens de compra, Entregadores, Zonas e taxas, Despacho e entregas, Recompensas, Cupons, Pedidos, Estações, Preparo dos produtos, Painel da cozinha, Avaliações, Painel de vendas e Relatórios de vendas |
+| Atendente ou cozinheiro | Preparo do pedido, Fila de preparo e Retirada de pedidos |
 | Entregador | Minhas entregas |
 | Administrador da rede | Unidades e Cardápio |
 
@@ -352,7 +356,26 @@ O Cardápio aparece para o administrador pelo cadastro de produtos e para o gest
 da unidade. A escolha organiza a navegação da demonstração. Os links diretos continuam abrindo
 suas telas e a sessão do cliente mantém o rascunho ao trocar de perfil.
 
-## Aplicação (F1 — estoque)
+## Funcionalidades e autorias
+
+| # | Funcionalidade | Autor | Telas principais |
+| --- | --- | --- | --- |
+| F1 | Controle de estoque, ficha técnica e reposição | Gabriel Rocha | `/insumos`, `/ficha-tecnica`, `/preparo` |
+| F2 | Entregadores, despacho e entregas | Gabriel Rocha | `/entregadores`, `/zonas-taxas`, `/despacho`, `/minhas-entregas` |
+| F3 | Gestão de unidades de atendimento | Rafael Ferraz Silva | `/unidades` |
+| F4 | Pedido do cliente | Rafael Ferraz Silva | `/meu-pedido`, `/meus-pedidos` |
+| F5 | Gestão de funcionários | Rafael Ferraz Silva | `/funcionarios` |
+| F6 | Cardápio, preço vigente e disponibilidade | Denys | `/cardapio` |
+| F7 | Compra de insumos por fornecedor | Denys | `/fornecedores`, `/compras`, `/ordens-de-compra` |
+| F8 | Fidelidade: pontos e resgate | Vitor Veloso | `/fidelidade`, `/recompensas` |
+| F9 | Refeições recorrentes | Vitor Veloso | `/meus-planos` |
+| F10 | Pedido com cupom e cálculo do total | Abner | `/cupons`, `/meu-pedido`, `/pedidos` |
+| F11 | Fila de preparo e prazo prometido | Abner | `/fila-de-preparo`, `/estacoes`, `/preparo-dos-produtos`, `/painel-da-cozinha` |
+| F12 | Avaliação do pedido | Felipe | `/meus-pedidos/avaliar`, `/avaliacoes` |
+| F13 | Painel de vendas e relatórios salvos | Felipe | `/painel-de-vendas`, `/relatorios-de-vendas` |
+| F14 | Retirada do pedido com senha | Felipe | `/retirada` |
+
+## Aplicação (F1 — estoque) — Gabriel Rocha
 
 A F1 está completa: insumos (cadastro, edição, entrada, desativar/reativar), ficha técnica por
 unidade, baixa por explosão da ficha ao iniciar o preparo, devolução ao cancelar e reposição. O seed
@@ -373,7 +396,7 @@ de dev traz os insumos, as fichas e o pedido #1337 dos protótipos.
 [`docs/entrega/comparacao-com-sgb.md`](docs/entrega/comparacao-com-sgb.md).
 - O que a F1 entrega e o que falta: [`docs/requisitos-pendentes-f1-f2.md`](docs/requisitos-pendentes-f1-f2.md).
 
-## Aplicação (F2 — entrega)
+## Aplicação (F2 — entrega) — Gabriel Rocha
 
 A F2 está completa: cadastro de entregadores e zonas, taxa calculada pela zona e gravada no
 despacho, fila de despacho, escolha do entregador elegível de menor carga, estados da entrega e
@@ -396,7 +419,7 @@ Teste E2E de F1/F2 (recria o banco, sobe o app, roda Playwright e limpa):
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\e2e-f1f2.ps1
 ```
 
-## Aplicação (F3 — unidades)
+## Aplicação (F3 — unidades) — Rafael Ferraz Silva
 
 O [guia end-to-end de F3–F5](docs/entrega/entregaf3-f5.md) reúne o roteiro de demonstração,
 os comandos de teste e a ligação com o modelo de domínio.
@@ -410,19 +433,7 @@ a página. A unidade deve manter o ID, a região e o motivo da pausa. Depois ret
 confira que o motivo desapareceu dos detalhes. O fluxo também pode ser testado com
 `npm --prefix e2e test -- f3.spec.ts` após instalar as dependências do E2E e subir a aplicação.
 
-## Aplicação (F5 — funcionários)
-
-No menu **Funcionários** (`/funcionarios`), escolha a unidade do gestor de demonstração para buscar,
-consultar, cadastrar, editar, desativar e reativar funcionários. O cadastro mantém o vínculo com a
-unidade selecionada. O perfil `dev` traz Ana e Bruno em Boa Viagem e Carla no Centro.
-
-Para demonstrar o **Proxy de proteção**, deixe aberta a edição de Ana em uma aba. Abra `/funcionarios`
-em outra aba do mesmo navegador e mude a unidade do gestor para Centro. Ao tentar salvar a edição na
-primeira aba, o Proxy bloqueia a operação. Selecione Boa Viagem novamente para conferir o cadastro.
-O fluxo também pode ser testado com `npm --prefix e2e test -- f5.spec.ts`.
-O [ADR 0015](docs/adr/0015-proxy-na-gestao-de-funcionarios.md) descreve onde o Proxy entra no código.
-
-## Aplicação (F4 — pedido do cliente)
+## Aplicação (F4 — pedido do cliente) — Rafael Ferraz Silva
 
 Em **Meu pedido** (`/meu-pedido`), informe nome e endereço, monte a composição com os produtos do
 cardápio e envie. Um bairro cadastrado na rede, escrito separadamente no endereço, preenche a região
@@ -451,6 +462,128 @@ recusado com o motivo, sem baixa. O banco serializa cancelamento e preparo pelo 
 A cozinha pode concluir pedidos do cliente sem coordenadas. Esses pedidos ficam **concluídos** no
 histórico e aguardam a integração do endereço com o despacho. Os pedidos de demonstração que já têm
 coordenadas continuam no fluxo de entrega.
+
+## Aplicação (F5 — funcionários) — Rafael Ferraz Silva
+
+No menu **Funcionários** (`/funcionarios`), escolha a unidade do gestor de demonstração para buscar,
+consultar, cadastrar, editar, desativar e reativar funcionários. O cadastro mantém o vínculo com a
+unidade selecionada. O perfil `dev` traz Ana e Bruno em Boa Viagem e Carla no Centro.
+
+Para demonstrar o **Proxy de proteção**, deixe aberta a edição de Ana em uma aba. Abra `/funcionarios`
+em outra aba do mesmo navegador e mude a unidade do gestor para Centro. Ao tentar salvar a edição na
+primeira aba, o Proxy bloqueia a operação. Selecione Boa Viagem novamente para conferir o cadastro.
+O fluxo também pode ser testado com `npm --prefix e2e test -- f5.spec.ts`.
+O [ADR 0015](docs/adr/0015-proxy-na-gestao-de-funcionarios.md) descreve onde o Proxy entra no código.
+
+
+## Aplicação (F6 — cardápio) — Denys
+
+O administrador cadastra produtos e categorias; o gestor habilita o produto na unidade e define o preço vigente. A disponibilidade é calculada pelo saldo dos insumos da ficha técnica, e o cardápio publicado mostra somente produtos ativos, habilitados e de categorias ativas.
+
+| Tela | Rota |
+| --- | --- |
+| Cardápio | `/cardapio` |
+
+- Regras: [`docs/funcionalidades.md`](docs/funcionalidades.md#funcionalidade-6-alta).
+- Testes do domínio: `.\mvnw.cmd -f dominio-cardapio/pom.xml test`.
+
+## Aplicação (F7 — compras) — Denys
+
+O gestor mantém fornecedores e catálogos, recebe sugestões de compra para insumos “a repor”, cria e envia ordens de compra e registra o recebimento total ou parcial. Cada recebimento gera uma entrada no estoque da F1 com o custo gravado na ordem.
+
+| Tela | Rota |
+| --- | --- |
+| Fornecedores | `/fornecedores` |
+| Compras | `/compras` |
+| Ordens de compra | `/ordens-de-compra` |
+
+- Regras: [`docs/funcionalidades.md`](docs/funcionalidades.md#funcionalidade-7-alta).
+- Testes do domínio: `.\mvnw.cmd -f dominio-compras/pom.xml test`.
+
+## Aplicação (F8 — fidelidade) — Vitor Veloso
+
+O cliente acumula pontos por pedido pago e resgata recompensas; o gestor mantém o catálogo de recompensas. A integração usa a mesma sessão do cliente em Meu pedido e a confirmação da entrega para creditar pontos.
+
+| Tela | Rota |
+| --- | --- |
+| Minha fidelidade | `/fidelidade` |
+| Recompensas | `/recompensas` |
+
+- Integração e demonstração: [`docs/entrega/entregaf8-integracao.md`](docs/entrega/entregaf8-integracao.md).
+- Testes do domínio: `.\mvnw.cmd -f dominio-fidelidade/pom.xml test`.
+
+## Aplicação (F9 — refeições recorrentes) — Vitor Veloso
+
+O cliente cria planos de refeições com produtos, agenda, janela e limite; o sistema gera pedidos reais nas datas previstas, com pausa, retomada, pulo e cancelamento do plano preservando o histórico.
+
+| Tela | Rota |
+| --- | --- |
+| Meus planos | `/meus-planos` |
+
+- Integração e demonstração: [`docs/entrega/entregaf9-integracao.md`](docs/entrega/entregaf9-integracao.md).
+- Testes do domínio: `.\mvnw.cmd -f dominio-recorrencia/pom.xml test`.
+
+## Aplicação (F10 — cupom e total) — Abner
+
+O cliente aplica um cupom no Meu pedido e vê subtotal, desconto, valor do pedido, taxa estimada e total. O gestor mantém cupons e acompanha os pedidos; o cancelamento antes da produção libera o uso do cupom.
+
+| Tela | Rota |
+| --- | --- |
+| Cupons | `/cupons` |
+| Meu pedido | `/meu-pedido` |
+| Pedidos | `/pedidos` |
+
+- Guia: [`docs/entrega/entregaf10-f11.md`](docs/entrega/entregaf10-f11.md).
+- Testes do domínio: `.\mvnw.cmd -f dominio-cupom/pom.xml test`.
+
+## Aplicação (F11 — fila de preparo) — Abner
+
+O gestor configura estações e o preparo de cada produto. A cozinha vê a fila ordenada por prioridade, inicia o preparo — acionando a baixa da F1 — e marca os itens prontos; o último item conclui o pedido e o encaminha para a entrega ou retirada.
+
+| Tela | Rota |
+| --- | --- |
+| Estações | `/estacoes` |
+| Preparo dos produtos | `/preparo-dos-produtos` |
+| Fila de preparo | `/fila-de-preparo` |
+| Painel da cozinha | `/painel-da-cozinha` |
+
+- Guia: [`docs/entrega/entregaf10-f11.md`](docs/entrega/entregaf10-f11.md).
+- Testes do domínio: `.\mvnw.cmd -f dominio-preparo/pom.xml test`.
+
+## Aplicação (F12 — avaliação) — Felipe
+
+O cliente avalia um pedido concluído com nota de 1 a 5 e comentário opcional. O gestor consulta média, distribuição das notas e comentários da unidade, com filtro por produto e sem identificar o cliente.
+
+| Tela | Rota |
+| --- | --- |
+| Avaliar pedido | `/meus-pedidos/avaliar` |
+| Avaliações da unidade | `/avaliacoes` |
+
+- Regras: [`docs/funcionalidades.md`](docs/funcionalidades.md).
+- Testes do domínio: `.\mvnw.cmd -f dominio-avaliacao/pom.xml test`.
+
+## Aplicação (F13 — painel de vendas) — Felipe
+
+O gestor escolhe período e modalidade e vê indicadores, comparação com o período anterior, ranking de produtos e média por dia da semana. O painel pode ser salvo como relatório, listado, aberto e excluído.
+
+| Tela | Rota |
+| --- | --- |
+| Painel de vendas | `/painel-de-vendas` |
+| Relatórios salvos | `/relatorios-de-vendas` |
+
+- Regras: [`docs/funcionalidades.md`](docs/funcionalidades.md).
+- Testes do domínio: `.\mvnw.cmd -f dominio-vendas/pom.xml test`.
+
+## Aplicação (F14 — retirada com senha) — Felipe
+
+O pedido de retirada recebe uma senha sequencial por unidade e dia. Quando o preparo termina, ele entra na lista de chamada; o atendente confere a senha e entrega o produto ou remove o pedido da lista.
+
+| Tela | Rota |
+| --- | --- |
+| Retirada de pedidos | `/retirada` |
+
+- Regras: [`docs/funcionalidades.md`](docs/funcionalidades.md#funcionalidade-14-baixa).
+- Testes do domínio: `.\mvnw.cmd -f dominio-retirada/pom.xml test`.
 
 As seções abaixo descrevem a Parte 1 do trabalho — o protótipo local de concorrência em Java puro.
 
